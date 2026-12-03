@@ -111,15 +111,22 @@ const GM=()=>Object.assign({},R().games,R().mode==='P'?{"Pule":[]}:{},{"Custom":
 const gl=g=>g==='Custom'?'Cits (ievadi pats)':g==='Pule'?'Visi nopasē (pule)':g;
 const pool=rs=>rs.reduce((a,r)=>a+(r.pl||0),0);
 const LV=new Intl.DateTimeFormat();
-let SRV=true,adm={},ending=false,cfg=null,rounds=[],view='home',H=null,tbl=null,cur=null,list=[],jsel=null,es=null,solos=ls.get('solos',null)||[ls.get('solo',{players:[],rounds:[]}),ls.get('solo2',{players:[],rounds:[]})],sc=ls.get('sc',0),solo=solos[sc]||(sc=0,solos[0]),myT=ls.get('myT',{});
+let SRV=true,adm={},ending=false,cfg=null,rounds=[],view='home',H=null,tbl=null,cur=null,list=[],jsel=null,es=null,esFail=0,hiddenAt=0,lastMsgAt=0,solos=ls.get('solos',null)||[ls.get('solo',{players:[],rounds:[]}),ls.get('solo2',{players:[],rounds:[]})],sc=ls.get('sc',0),solo=solos[sc]||(sc=0,solos[0]),myT=ls.get('myT',{});
 setInterval(tick,1000);setInterval(()=>{if(view==='home')loadList()},4000);
 let pinTopUntil=0;
 const hr=()=>{const a=document.activeElement;if(a&&a.classList&&(a.classList.contains('ep')||a.classList.contains('ti'))&&['host','tv'].includes(view))return;render();if(Date.now()<pinTopUntil)jumpTop()};
 const api=(p,m,b,host)=>{const t=myT[cur]||{};return fetch(p,{method:m,headers:{'Content-Type':'application/json','X-Token':t.token||'','X-Host':host&&t.host?t.host:''},body:b?JSON.stringify(b):undefined}).then(r=>{if(!r.ok)throw new Error(r.status===403?'nav atļaujas':'servera kļūda '+r.status);return r.json().catch(()=>({}))})};
-function openT(){closeT();const m=myT[cur];if(!m)return;cfg=null;rounds=[];
-es=new EventSource('/events?t='+cur+'&k='+m.token);
-es.onmessage=e=>{const d=JSON.parse(e.data);if(d.gone||d.type==='gone'){delete myT[cur];ls.set('myT',myT);if(!ending)alert('Turnīrs ir beidzies.');ending=false;go('home');return}if(d.type==='add'){if(!rounds.some(r=>r.id===d.round.id))rounds.push(d.round)}else if(d.type==='del'){rounds=rounds.filter(r=>r.id!==d.id)}else if(d.type==='upd'){rounds=rounds.map(r=>r.id===d.round.id?d.round:r)}else if(d.type==='cfg'){const _pr=cfg&&cfg.round;cfg=d.cfg&&d.cfg.limit?d.cfg:null;if(cfg&&_pr!=null&&cfg.round!==_pr){tbl=null;try{ls.set('tbl_'+cur,null)}catch(e){}}if(H&&H.pl&&cfg&&tbl!=null&&cfg.tables&&cfg.tables[tbl]&&cfg.tables[tbl].dl){const _i=H.pl.indexOf(cfg.tables[tbl].dl);if(_i>=0){H.dealer=_i;drawnDl[sbKey()]=cfg.tables[tbl].dl}}}else{cfg=d.cfg&&d.cfg.limit?d.cfg:null;rounds=d.rounds||[]}if(H&&H.pl&&cfg&&tbl!=null&&cfg.tables&&cfg.tables[tbl]&&cfg.tables[tbl].dl){const _j=H.pl.indexOf(cfg.tables[tbl].dl);if(_j>=0){H.dealer=_j;try{drawnDl[sbKey()]=cfg.tables[tbl].dl}catch(e){}}}hr()}}
+function openT(keep){closeT();const m=myT[cur];if(!m)return;if(!keep){cfg=null;rounds=[]};
+es=new EventSource('/events?t='+cur+'&k='+m.token);es.onopen=()=>{esFail=0;lastMsgAt=Date.now()};es.onerror=()=>{if(es&&es.readyState===2){const d=Math.min(5000,300*Math.pow(2,esFail++));setTimeout(()=>{if(es&&es.readyState!==1&&myT[cur]&&!ending)openT(1)},d)}};
+es.onmessage=e=>{const d=JSON.parse(e.data);lastMsgAt=Date.now();if(d.type==='hb')return;if(d.gone||d.type==='gone'){delete myT[cur];ls.set('myT',myT);if(!ending)alert('Turnīrs ir beidzies.');ending=false;go('home');return}if(d.type==='add'){if(!rounds.some(r=>r.id===d.round.id))rounds.push(d.round)}else if(d.type==='del'){rounds=rounds.filter(r=>r.id!==d.id)}else if(d.type==='upd'){rounds=rounds.map(r=>r.id===d.round.id?d.round:r)}else if(d.type==='cfg'){const _pr=cfg&&cfg.round;cfg=d.cfg&&d.cfg.limit?d.cfg:null;if(cfg&&_pr!=null&&cfg.round!==_pr){tbl=null;try{ls.set('tbl_'+cur,null)}catch(e){}}if(H&&H.pl&&cfg&&tbl!=null&&cfg.tables&&cfg.tables[tbl]&&cfg.tables[tbl].dl){const _i=H.pl.indexOf(cfg.tables[tbl].dl);if(_i>=0){H.dealer=_i;drawnDl[sbKey()]=cfg.tables[tbl].dl}}}else{cfg=d.cfg&&d.cfg.limit?d.cfg:null;rounds=d.rounds||[]}if(H&&H.pl&&cfg&&tbl!=null&&cfg.tables&&cfg.tables[tbl]&&cfg.tables[tbl].dl){const _j=H.pl.indexOf(cfg.tables[tbl].dl);if(_j>=0){H.dealer=_j;try{drawnDl[sbKey()]=cfg.tables[tbl].dl}catch(e){}}}hr()}}
 function closeT(){if(es){es.close();es=null}}
+// Ja telefons aizgaja gulēt / tīkls pazuda, SSE var palikt "atvērts", bet miris: piespiedu atjaunošana
+document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=Date.now();return}if(cur&&myT[cur]&&(Date.now()-hiddenAt>2000||!es||es.readyState!==1)){esFail=0;openT(1)}});
+addEventListener('online',()=>{if(cur&&myT[cur]&&(!es||es.readyState!==1)){esFail=0;openT(1)}});
+addEventListener('pageshow',()=>{if(cur&&myT[cur]&&(!es||es.readyState!==1)){esFail=0;openT(1)}});
+addEventListener('focus',()=>{if(cur&&myT[cur]&&(!es||es.readyState!==1)){esFail=0;openT(1)}});
+setInterval(()=>{if(!document.hidden&&cur&&myT[cur]&&(!es||es.readyState!==1)){esFail=0;openT(1)}},20000);
+setInterval(()=>{if(!document.hidden&&cur&&myT[cur]&&lastMsgAt&&Date.now()-lastMsgAt>45000){esFail=0;openT(1)}},15000);
 function loadList(){fetch('/api/list').then(r=>{if(!r.ok||!/json/.test(r.headers.get('content-type')||''))throw 0;return r.json()}).then(l=>{SRV=true;list=l;if(view==='home'&&!jsel)render()}).catch(()=>{if(SRV){SRV=false;if(view==='home')render()}})}
 function enterT(t){cur=t;tbl=ls.get('tbl_'+t,null);openT();go('tmenu')}
 function go(v){if(!['tmenu','table','tv','host','stats','hist','histv','histmenu','histtv','histstats'].includes(v)){closeT();cur=null;cfg=null;rounds=[]}if(v!=='admin')adm={};view=v;H=null;pendDl=null;tmOpenF=false;tmv=null;ordEd=false;dlPick=false;if(v==='table'&&cfg&&tbl!=null&&typeof done==='function'&&done(tbl)){tbl=null;ls.set('tbl_'+cur,null)}if(v==='home'){jsel=null;loadList()}if(v==='hist'){archList=null;loadArch();if(!cur){cfg=null;rounds=[]}}render();scrollTo(0,0)}
@@ -383,8 +390,8 @@ function edSave(id){const r=rounds.find(x=>x.id===id);if(!r)return;const d={};le
 const ps=Object.keys(r.d);for(let i=0;i<ps.length;i++){const k=id+'|'+i,raw=edv[k],v=raw===undefined?r.d[ps[i]]:parseFloat(String(raw).replace(',','.'));
 if(!isFinite(v))return alert('Ievadi skaitli: '+ps[i]);d[ps[i]]=v;if(v!==r.d[ps[i]])ch=true}
 if(!ch)return alert('Nekas nav mainīts.');
-api('/api/t/'+cur+'/round/'+id,'POST',{d},1).then(()=>{ps.forEach((_,i)=>delete edv[id+'|'+i]);render()}).catch(e=>alert('Neizdevās: '+e.message))}
-function edDel(id){if(!confirm('Dzēst šo partiju?'))return;api('/api/t/'+cur+'/round/'+id,'DELETE',null,1).catch(e=>alert('Neizdevās: '+e.message))}
+api('/api/t/'+cur+'/round/'+id,'POST',{d},1).then(()=>{const x=rounds.find(r=>r.id===id);if(x){x.d=d;x.ed=Date.now()}ps.forEach((_,i)=>delete edv[id+'|'+i]);render()}).catch(e=>alert('Neizdevās: '+e.message))}
+function edDel(id){if(!confirm('Dzēst šo partiju?'))return;api('/api/t/'+cur+'/round/'+id,'DELETE',null,1).then(()=>{rounds=rounds.filter(r=>r.id!==id);render()}).catch(e=>alert('Neizdevās: '+e.message))}
 function editUI(){if(!cfg)return '';const R0=Math.min(edRd||cfg.round,cfg.round),rs=tRounds().filter(r=>r.rd===R0).sort((a,b)=>a.t-b.t),tb=tablesOf(R0);
 const sel=`<select style="width:auto" onchange="edRd=+this.value;render()">${Array.from({length:cfg.round},(_,k)=>k+1).map(x=>`<option value=${x} ${x===R0?'selected':''}>${x}. kārta</option>`).join('')}</select>`;
 const tog=k=>`data-k="${k}" ${edOpen[k]?'open':''} ontoggle="edOpen[this.dataset.k]=this.open"`;
@@ -511,8 +518,8 @@ if(late===0)return '<div class="card mu">Laiks beidzies. Vari ievadīt vēl vien
 return forgot?hand(T.players,'saveT',rs):'<button onclick="forgot=true;render()" style="width:100%">+ Pievienot partiju</button>'}
 function pick(i){tbl=i;ls.set('tbl_'+cur,i);render()}
 function jumpTop(){const go=()=>{try{window.scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0;const a=$('#app');if(a)a.scrollTop=0}catch(e){}};go();requestAnimationFrame(go);setTimeout(go,60);setTimeout(go,250)}
-function saveT(rec){rec.tid=cfg.tid;rec.table=tbl;rec.rd=cfg.round;api('/api/t/'+cur+'/round','POST',rec).then(()=>{H=null;forgot=false;pinTopUntil=Date.now()+1500;if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();render();jumpTop()}).catch(e=>alert('Neizdevās saglabāt: '+(e.message||e.code)))}
-function undoT(){const rs=hands(tbl).sort((a,b)=>b.t-a.t);if(rs[0]&&confirm('Dzēst pēdējo partiju?')){pendDl=rs[0].dl?{p:rs[0].dl,n:rs.length-1}:null;api('/api/t/'+cur+'/round/'+rs[0].id,'DELETE').then(()=>render()).catch(e=>{pendDl=null;alert(e.message)})}}
+function saveT(rec){rec.tid=cfg.tid;rec.table=tbl;rec.rd=cfg.round;api('/api/t/'+cur+'/round','POST',rec).then(d=>{if(d&&d.round&&!rounds.some(r=>r.id===d.round.id))rounds.push(d.round);H=null;forgot=false;pinTopUntil=Date.now()+1500;if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();render();jumpTop()}).catch(e=>alert('Neizdevās saglabāt: '+(e.message||e.code)))}
+function undoT(){const rs=hands(tbl).sort((a,b)=>b.t-a.t);if(rs[0]&&confirm('Dzēst pēdējo partiju?')){pendDl=rs[0].dl?{p:rs[0].dl,n:rs.length-1}:null;api('/api/t/'+cur+'/round/'+rs[0].id,'DELETE').then(()=>{rounds=rounds.filter(r=>r.id!==rs[0].id);render()}).catch(e=>{pendDl=null;alert(e.message)})}}
 
 // ---- kārtas sākums galdā: secība un dalītāja izloze ----
 let drawing=false,drawnDl={},drawSched={};

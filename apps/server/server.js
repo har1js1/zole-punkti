@@ -18,7 +18,7 @@ function send(tid,msg){const h=hb(tid),set=clients[tid]||new Set();h.seq++;const
   stat.sse+=Buffer.byteLength(m)*set.size;set.forEach(c=>{if(c.writableLength>2097152)c.destroy();else c.write(m)});
   if(msg.type==='gone'){set.forEach(c=>c.end());delete clients[tid];delete hub[tid]}}
 function hello(tid,t,q,r){const h=hb(tid),last=String(q.headers['last-event-id']||'').split('-'),n=last[0]===boot&&last[1]!==''?+last[1]:-1;
-  let out='retry: '+(2000+Math.floor(Math.random()*6000))+'\n\n';
+  let out='retry: '+(600+Math.floor(Math.random()*600))+'\n\n';
   if(n>=0&&n<=h.seq&&(n===h.seq||(h.buf.length&&h.buf[0].s<=n+1)))out+=h.buf.filter(x=>x.s>n).map(x=>x.m).join('');
   else{if(!h.snap)h.snap='id: '+boot+'-'+h.seq+'\ndata: '+JSON.stringify({type:'full',cfg:t.cfg,rounds:t.rounds})+'\n\n';out+=h.snap}
   stat.sse+=Buffer.byteLength(out);r.write(out)}
@@ -31,7 +31,7 @@ function save(){const old=Date.now()-10*864e5;Object.keys(st.ts).forEach(k=>{if(
   if(!wT)wT=setTimeout(flushDisk,1500);if(RU&&!rT)rT=setTimeout(flushRedis,Math.max(1500,REDIS_MS-(Date.now()-rLast)))}
 const quit=()=>{[wT,rT].forEach(x=>x&&clearTimeout(x));const t=setTimeout(()=>process.exit(0),4000);try{fs.writeFileSync(F,dump())}catch(e){}flushRedis().finally(()=>{clearTimeout(t);process.exit(0)})};
 process.on('SIGTERM',quit);process.on('SIGINT',quit);
-setInterval(()=>Object.values(clients).forEach(s=>s.forEach(c=>{if(c.writableLength>524288)c.destroy();else c.write(': ping\n\n')})),25000);
+setInterval(()=>Object.values(clients).forEach(s=>s.forEach(c=>{if(c.writableLength>524288)c.destroy();else c.write('data: {"type":"hb"}\n\n')})),25000);
 setInterval(()=>{const o=Date.now()-6e5;for(const k in fails)if(fails[k].t<o)delete fails[k]},6e5);
 const json=(r,c,o)=>{const b=JSON.stringify(o||{});stat.api+=Buffer.byteLength(b);r.writeHead(c,{'Content-Type':'application/json'});r.end(b)};
 let idx={m:0,raw:null,gz:null};
@@ -111,7 +111,7 @@ const server=http.createServer((q,r)=>{
     if(a==='archive'&&q.method==='POST'){if(hk!==t.hk)return json(r,403);const id=rid(8);const snap={id,tid,name:(t.cfg&&t.cfg.name)||'Turnīrs',savedAt:Date.now(),cfg:t.cfg,rounds:t.rounds||[],hpw:t.hpw||null,pw:t.pw||null};st.arch=st.arch||[];st.arch.push(snap);delete st.ts[tid];send(tid,{type:'gone'});save();return json(r,200,{id})}
     if(a==='cfg'&&q.method==='POST'){if(hk!==t.hk)return json(r,403);if(!b.tables||!b.limit)return json(r,400);t.cfg={...b,tid};send(tid,{type:'cfg',cfg:t.cfg});save();return json(r,200)}
     if(a==='round'&&m[3]&&q.method==='POST'){if(hk!==t.hk)return json(r,403);const x=t.rounds.find(y=>y.id===m[3]);if(!x||!b.d||typeof b.d!=='object')return json(r,400);const d={};for(const p in x.d){const n=Number(b.d[p]);if(b.d[p]===null||b.d[p]===''||!isFinite(n))return json(r,400);d[p]=n}x.d=d;x.ed=Date.now();send(tid,{type:'upd',round:x});save();return json(r,200)}
-    if(a==='round'&&q.method==='POST'){if(!b.d)return json(r,400);b.id=rid(6);b.tid=tid;t.rounds.push(b);send(tid,{type:'add',round:b});save();return json(r,200)}
+    if(a==='round'&&q.method==='POST'){if(!b.d)return json(r,400);b.id=rid(6);b.tid=tid;t.rounds.push(b);send(tid,{type:'add',round:b});save();return json(r,200,{round:b})}
     if(a==='round'&&q.method==='DELETE'){t.rounds=t.rounds.filter(x=>x.id!==m[3]);send(tid,{type:'del',id:m[3]});save();return json(r,200)}
     if(a==='order'&&q.method==='POST'){
       const T=t.cfg.tables[b.table];if(!T||!Array.isArray(b.players)||b.players.slice().sort().join('|')!==T.players.slice().sort().join('|'))return json(r,400);
