@@ -50,6 +50,12 @@ const server=http.createServer((q,r)=>{
   if(q.method==='GET'&&u==='/api/list')return json(r,200,Object.entries(st.ts).map(([tid,t])=>({tid,name:t.cfg.name})));
   if(q.method==='GET'&&u==='/api/archive')return json(r,200,(st.arch||[]).map(a=>({id:a.id,name:a.name,savedAt:a.savedAt,players:(a.cfg&&a.cfg.players)||[],rounds:a.rounds?a.rounds.length:0})).reverse());
   if(q.method==='GET'&&u.startsWith('/api/archive/')){const id=u.slice(13);const a=(st.arch||[]).find(x=>x.id===id);return a?json(r,200,a):json(r,404)}
+  // Snapshot pieprasījums: lapa var ielādēt turnīru arī tad, ja SSE pirmais ziņojums nav atnācis
+  if(q.method==='GET'&&/^\/api\/t\/[0-9a-f]+$/.test(u)){
+    const t=st.ts[u.slice(7)];if(!t)return json(r,404);
+    if(url.searchParams.get('k')!==t.tok)return json(r,403);
+    return json(r,200,{cfg:t.cfg,rounds:t.rounds||[]});
+  }
   if(q.method==='GET'){try{return page(q,r)}catch(e){console.log('Cannot serve index.html:',e.message);r.writeHead(500,{'Content-Type':'text/plain; charset=utf-8'});return r.end('index.html nav atrasts serverī. Pārbaudi, vai fails apps/web/index.html ir repozitorijā.')}}
   let body='';q.on('data',c=>{body+=c;if(body.length>1e6)q.destroy()});
   q.on('end',()=>{try{

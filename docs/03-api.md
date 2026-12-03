@@ -9,6 +9,7 @@ Default port 3000. JSON body cap 1 MB. Unknown GET paths return `apps/web/index.
 | GET | `/api/list` | — | Active tournaments `{tid,name}[]` |
 | GET | `/api/archive` | — | Archive list |
 | GET | `/api/archive/:id` | — | One snapshot |
+| GET | `/api/t/:tid?k` | join token `k` | Snapshot `{cfg,rounds}` (fallback when SSE is late) |
 | DELETE | `/api/archive/:id` | host or admin password in body | Delete archive |
 | POST | `/api/archive/:id/claim` | host or admin password | Confirm host for that archive |
 | POST | `/api/archive/:id/restore` | host or admin password | Make it active again |

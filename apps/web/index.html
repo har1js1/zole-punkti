@@ -91,6 +91,15 @@ input,textarea,select{border-radius:12px;background:#0b1f25}input:focus,textarea
 .info-draw{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:flex-start}
 .info-panel{width:min(100%,360px);max-height:80vh;overflow:auto;background:var(--card);border:1px solid var(--bd);border-radius:18px 18px 0 0;padding:18px 16px 28px;margin:0;box-shadow:0 -8px 28px rgba(0,0,0,.4)}
 @media(min-width:720px){.info-panel{border-radius:18px;margin:0 0 14px 14px}}
+/* ---- partijas ievade soli pa solim ---- */
+.pstep{border:1px solid var(--bd);border-radius:14px;margin:8px 0;background:#0b1f25;overflow:hidden}
+.pstep-h{display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;min-height:46px}
+.pstep-n{width:24px;height:24px;border-radius:50%;background:var(--card);border:1px solid var(--bd);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--mu);flex:none}
+.pstep.done .pstep-n{background:var(--ac);border-color:var(--ac);color:#06140f;font-weight:700}
+.pstep-t{font-size:13px;color:var(--mu);text-transform:uppercase;letter-spacing:.04em;flex:none}
+.pstep-v{flex:1;text-align:right;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--gd)}
+.pstep-a{color:var(--mu);flex:none;width:1em;text-align:center}
+.pstep-b{padding:0 14px 12px}.pstep-b button{margin-top:6px}
 </style></head><body><div class="w" id="app"></div>
 <script>
 const $=s=>document.querySelector(s);
@@ -116,20 +125,38 @@ setInterval(tick,1000);setInterval(()=>{if(view==='home')loadList()},4000);
 let pinTopUntil=0;
 const hr=()=>{const a=document.activeElement;if(a&&a.classList&&(a.classList.contains('ep')||a.classList.contains('ti'))&&['host','tv'].includes(view))return;render();if(Date.now()<pinTopUntil)jumpTop()};
 const api=(p,m,b,host)=>{const t=myT[cur]||{};return fetch(p,{method:m,headers:{'Content-Type':'application/json','X-Token':t.token||'','X-Host':host&&t.host?t.host:''},body:b?JSON.stringify(b):undefined}).then(r=>{if(!r.ok)throw new Error(r.status===403?'nav atļaujas':'servera kļūda '+r.status);return r.json().catch(()=>({}))})};
+function syncDlFromCfg(){if(H&&H.pl&&cfg&&tbl!=null&&cfg.tables&&cfg.tables[tbl]&&cfg.tables[tbl].dl){const i=H.pl.indexOf(cfg.tables[tbl].dl);if(i>=0){H.dealer=i;try{drawnDl[sbKey()]=cfg.tables[tbl].dl}catch(e){}}}}
+function applyCfg(c){const pr=cfg&&cfg.round;cfg=c&&c.limit?c:null;if(cfg&&pr!=null&&cfg.round!==pr){tbl=null;try{ls.set('tbl_'+cur,null)}catch(e){}}syncDlFromCfg()}
+function applyFull(c,rs){applyCfg(c);rounds=rs||[];syncDlFromCfg()}
+// Ja SSE pirmais ziņojums aizkavējas vai pazūd, turnīru ielādē ar parastu GET — "Ielādē…" nedrīkst iestrēgt
+let tLoadBusy=false,tLoadTries=0,tErr='';
+function loadT(force){const id=cur,m=myT[id];if(!id||!m||tLoadBusy)return;if(cfg&&!force)return;
+ tLoadBusy=true;tErr='';
+ fetch('/api/t/'+id+'?k='+encodeURIComponent(m.token)).then(r=>{if(r.status===403)throw new Error('Nav atļaujas ielādēt turnīru');if(!r.ok)throw new Error('Servera kļūda '+r.status);return r.json()}).then(d=>{
+   tLoadBusy=false;if(cur!==id)return;tLoadTries=0;
+   if(!d.cfg){tErr='Neizdevās ielādēt turnīru';if(['table','tv','host','stats'].includes(view))render();return}
+   if(cfg&&!force)return;
+   applyFull(d.cfg,d.rounds);render()}).catch(e=>{
+   if(cur!==id){tLoadBusy=false;return}
+   tLoadBusy=false;tErr=e.message||'Neizdevās ielādēt';
+   if(['table','tv','host','stats'].includes(view))render();
+   if(tLoadTries++<3)setTimeout(()=>{if(cur===id&&!cfg)loadT()},1200)})}
+const loadCard=()=>`<div class="card mu">${tErr?esc(tErr)+' ':'Ielādē… '}<button style="min-height:0;padding:4px 12px;margin:0" onclick="loadT(1)">Mēģināt vēlreiz</button></div>`;
 function openT(keep){closeT();const m=myT[cur];if(!m)return;if(!keep){cfg=null;rounds=[]};
 es=new EventSource('/events?t='+cur+'&k='+m.token);es.onopen=()=>{esFail=0;lastMsgAt=Date.now()};es.onerror=()=>{if(es&&es.readyState===2){const d=Math.min(5000,300*Math.pow(2,esFail++));setTimeout(()=>{if(es&&es.readyState!==1&&myT[cur]&&!ending)openT(1)},d)}};
-es.onmessage=e=>{const d=JSON.parse(e.data);lastMsgAt=Date.now();if(d.type==='hb')return;if(d.gone||d.type==='gone'){delete myT[cur];ls.set('myT',myT);if(!ending)alert('Turnīrs ir beidzies.');ending=false;go('home');return}if(d.type==='add'){if(!rounds.some(r=>r.id===d.round.id))rounds.push(d.round)}else if(d.type==='del'){rounds=rounds.filter(r=>r.id!==d.id)}else if(d.type==='upd'){rounds=rounds.map(r=>r.id===d.round.id?d.round:r)}else if(d.type==='cfg'){const _pr=cfg&&cfg.round;cfg=d.cfg&&d.cfg.limit?d.cfg:null;if(cfg&&_pr!=null&&cfg.round!==_pr){tbl=null;try{ls.set('tbl_'+cur,null)}catch(e){}}if(H&&H.pl&&cfg&&tbl!=null&&cfg.tables&&cfg.tables[tbl]&&cfg.tables[tbl].dl){const _i=H.pl.indexOf(cfg.tables[tbl].dl);if(_i>=0){H.dealer=_i;drawnDl[sbKey()]=cfg.tables[tbl].dl}}}else{cfg=d.cfg&&d.cfg.limit?d.cfg:null;rounds=d.rounds||[]}if(H&&H.pl&&cfg&&tbl!=null&&cfg.tables&&cfg.tables[tbl]&&cfg.tables[tbl].dl){const _j=H.pl.indexOf(cfg.tables[tbl].dl);if(_j>=0){H.dealer=_j;try{drawnDl[sbKey()]=cfg.tables[tbl].dl}catch(e){}}}hr()}}
+es.onmessage=e=>{const d=JSON.parse(e.data);lastMsgAt=Date.now();if(d.type==='hb')return;if(d.gone||d.type==='gone'){delete myT[cur];ls.set('myT',myT);if(!ending)alert('Turnīrs ir beidzies.');ending=false;go('home');return}if(d.type==='add'){if(!rounds.some(r=>r.id===d.round.id))rounds.push(d.round)}else if(d.type==='del'){rounds=rounds.filter(r=>r.id!==d.id)}else if(d.type==='upd'){rounds=rounds.map(r=>r.id===d.round.id?d.round:r)}else if(d.type==='cfg'){applyCfg(d.cfg)}else{applyFull(d.cfg,d.rounds)}hr()}}
 function closeT(){if(es){es.close();es=null}}
 // Ja telefons aizgaja gulēt / tīkls pazuda, SSE var palikt "atvērts", bet miris: piespiedu atjaunošana
-document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=Date.now();return}if(cur&&myT[cur]&&(Date.now()-hiddenAt>2000||!es||es.readyState!==1)){esFail=0;openT(1)}});
-addEventListener('online',()=>{if(cur&&myT[cur]&&(!es||es.readyState!==1)){esFail=0;openT(1)}});
-addEventListener('pageshow',()=>{if(cur&&myT[cur]&&(!es||es.readyState!==1)){esFail=0;openT(1)}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=Date.now();return}if(cur&&myT[cur]&&(Date.now()-hiddenAt>2000||!es||es.readyState!==1)){esFail=0;openT(1)}if(cur&&myT[cur]&&!cfg)loadT()});
+addEventListener('online',()=>{if(cur&&myT[cur]&&(!es||es.readyState!==1)){esFail=0;openT(1)}if(cur&&myT[cur]&&!cfg)loadT()});
+addEventListener('pageshow',()=>{if(cur&&myT[cur]&&(!es||es.readyState!==1)){esFail=0;openT(1)}if(cur&&myT[cur]&&!cfg)loadT()});
 addEventListener('focus',()=>{if(cur&&myT[cur]&&(!es||es.readyState!==1)){esFail=0;openT(1)}});
 setInterval(()=>{if(!document.hidden&&cur&&myT[cur]&&(!es||es.readyState!==1)){esFail=0;openT(1)}},20000);
+setInterval(()=>{if(!document.hidden&&cur&&myT[cur]&&!cfg)loadT()},20000);
 setInterval(()=>{if(!document.hidden&&cur&&myT[cur]&&lastMsgAt&&Date.now()-lastMsgAt>45000){esFail=0;openT(1)}},15000);
 function loadList(){fetch('/api/list').then(r=>{if(!r.ok||!/json/.test(r.headers.get('content-type')||''))throw 0;return r.json()}).then(l=>{SRV=true;list=l;if(view==='home'&&!jsel)render()}).catch(()=>{if(SRV){SRV=false;if(view==='home')render()}})}
 function enterT(t){cur=t;tbl=ls.get('tbl_'+t,null);openT();go('tmenu')}
-function go(v){if(!['tmenu','table','tv','host','stats','hist','histv','histmenu','histtv','histstats'].includes(v)){closeT();cur=null;cfg=null;rounds=[]}if(v!=='admin')adm={};view=v;H=null;pendDl=null;tmOpenF=false;tmv=null;ordEd=false;dlPick=false;if(v==='table'&&cfg&&tbl!=null&&typeof done==='function'&&done(tbl)){tbl=null;ls.set('tbl_'+cur,null)}if(v==='home'){jsel=null;loadList()}if(v==='hist'){archList=null;loadArch();if(!cur){cfg=null;rounds=[]}}render();scrollTo(0,0)}
+function go(v){if(!['tmenu','table','tv','host','stats','hist','histv','histmenu','histtv','histstats'].includes(v)){closeT();cur=null;cfg=null;rounds=[]}if(v!=='admin')adm={};view=v;H=null;pendDl=null;tmOpenF=false;tmv=null;ordEd=false;dlPick=false;if(v==='table'&&cfg&&tbl!=null&&typeof done==='function'&&done(tbl)){tbl=null;ls.set('tbl_'+cur,null)}if(v==='home'){jsel=null;loadList()}if(v==='hist'){archList=null;loadArch();if(!cur){cfg=null;rounds=[]}}if(cur&&myT[cur]&&!cfg&&['tmenu','table','tv','host','stats'].includes(v))loadT();render();scrollTo(0,0)}
 function render(){const f={home:homeV,solo:soloV,tv:tvV,table:tableV,host:hostV,tcreate:createV,tmenu:menuV,stats:statsV,admin:adminV,hist:histListV,histv:histViewV,histmenu:histMenuV,histtv:tvV,histstats:statsV}[view];if(!f){view='home';return render()}
 try{const html=f();$('#app').className=(view==='tv'||view==='histtv')?'w wide':'w';$('#app').innerHTML=html}catch(err){console.error(err);$('#app').className='w';if(view==='tv'||view==='histtv'){view='tmenu';$('#app').innerHTML=menuV()+'<div class=card style="margin-top:8px"><small class=n>Tabulu neizdevās atvērt. Mēģini vēlreiz.</small></div>'}else{$('#app').innerHTML='<div class=card>Kļūda. <button onclick="go(\'home\')">Sākums</button></div>'}}
 tick()}
@@ -348,7 +375,7 @@ all.slice().sort((a,b)=>a.t-b.t).forEach(r=>{const tb=(r.rd===cfg.round?cfg.tabl
 Object.keys(r.d||{}).forEach(p=>par.push([r.rd,tn,r.id,r.g||'',r.dl||'',p,r.d[p]]))});
 const csv2=par.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\n');
 setTimeout(()=>{const a2=document.createElement('a');a2.href=URL.createObjectURL(new Blob(['\ufeff'+csv2],{type:'text/csv;charset=utf-8'}));a2.download=(cfg.name||'zole')+'_partijas.csv';a2.click();URL.revokeObjectURL(a2.href)},300)}
-function hostV(){return hdr('Rīkotāja panelis')+(cfg?`<div id=hs>${hostStat()}</div>${editUI()}${hostCfgUI()}<button class=pri style="width:100%;margin-top:12px" onclick="archiveT()">Beigt turnīru un saglabāt</button><button class=danger style="width:100%" onclick="endT()">Beigt un dzēst turnīru</button>`:'<div class="card mu">Ielādē…</div>')}
+function hostV(){return hdr('Rīkotāja panelis')+(cfg?`<div id=hs>${hostStat()}</div>${editUI()}${hostCfgUI()}<button class=pri style="width:100%;margin-top:12px" onclick="archiveT()">Beigt turnīru un saglabāt</button><button class=danger style="width:100%" onclick="endT()">Beigt un dzēst turnīru</button>`:loadCard())}
 function endT(){if(confirm('Beigt turnīru? Visi dati tiks dzēsti. Vispirms lejupielādē Excel!')){ending=true;api('/api/t/'+cur,'DELETE',null,1).then(()=>{delete myT[cur];ls.set('myT',myT);go('home')}).catch(e=>{ending=false;alert('Neizdevās: '+e.message)})}}
 function archiveT(){if(!confirm('Beigt turnīru un saglabāt vēsturē? Turnīrs vairs nebūs aktīvs, bet rezultātus varēs apskatīt bez paroles.'))return;
 ending=true;const tid0=cur,host0=(myT[cur]||{}).host;api('/api/t/'+cur+'/archive','POST',{},1).then(d=>{const ah=ls.get('archHost',{})||{};if(host0&&d&&d.id){ah[d.id]={tid:tid0,host:host0};ls.set('archHost',ah)}delete myT[tid0];ls.set('myT',myT);go('home')}).catch(e=>{ending=false;alert('Neizdevās saglabāt vēsturē: '+(e.message||e))})}
@@ -450,7 +477,7 @@ return `<div class=card><h3>Punktu gaita</h3><div>${leg}<button onclick="stClr()
 <div id=sdet style="min-height:2.8em;margin-top:6px"><span class=mu>Spied uz punkta, lai redzētu partiju. Spied uz spēlētāja vārda leģendā, lai noņemtu no grafika.</span></div>
 <small class=mu>Līnija kāpj vai krīt tikai tajās partijās, kurās spēlētājs piedalījies. Zeltainās svītras — kārtu maiņa.</small></div>`}
 function stS(k){if(['L','Z','M'].includes(k)){if(statSort!==k){statSort=k;statDir='cnt'}else if(statDir==='cnt')statDir='asc';else if(statDir==='asc')statDir='desc';else statDir='cnt'}else{if(statSort!==k){statSort=k;statDir='desc'}else statDir=statDir==='desc'?'asc':'desc'}render()}
-function statsV(){if(!cfg)return hdr('Statistika')+'<div class=card>Ielādē…</div>';
+function statsV(){if(!cfg)return hdr('Statistika')+loadCard();
 const pct=a=>a[1]?a[0]/a[1]:0;
 const key=x=>{if(['L','Z','M'].includes(statSort)){if(statDir==='cnt')return x[statSort][1];return pct(x[statSort])}return x[statSort]};
 const rows=calcStats().sort((a,b)=>{const ka=key(a),kb=key(b);return(statDir==='asc'?ka-kb:kb-ka)||b.pts-a.pts});
@@ -478,7 +505,7 @@ tb.players.forEach(p=>{pl[p]=St.lp[p]-(St.per[R][p]||0)+(nl[p]||0);ps[p]=St.sm[p
 const rk=(P,S,p)=>1+L.filter(x=>cl(P[x.p])>cl(P[p])||(cl(P[x.p])===cl(P[p])&&cl(S[x.p])>cl(S[p]))).length;
 tb.players.forEach(p=>{const a=rk(pl,ps,p),b=rk(St.lp,St.sm,p);res[p]=a>b?1:a<b?-1:0})});
 return res}
-function tvV(){if(!cfg||!cfg.tables||!cfg.players)return hdr('Pilnā tabula')+'<div class=card>Ielādē…</div>';
+function tvV(){if(!cfg||!cfg.tables||!cfg.players)return hdr('Pilnā tabula')+loadCard();
 const rd=tvSel==='t'?null:+tvSel,St=stand(),tb0=rd?tablesOf(rd):[],tabs=(rd&&tb0.length?tb0:cfg.tables)||[],avail=Math.max(200,innerHeight-200);
 const outSet=new Set((!cfg.showOut&&(cfg.out||[]))||[]);
 const L=[];tabs.forEach((tb,i)=>tb.players.forEach(p=>{if(!outSet.has(p))L.push({p,i,lp:rd?(St.per[rd][p]||0):St.lp[p],sm:rd?(St.psm[rd][p]||0):St.sm[p]})}));
@@ -501,7 +528,7 @@ ${tmOpenF&&isH()&&(cfg.limit.k==='t'||cfg.limit.k==='ht')?`<div style="position:
 <small class=mu style="margin-top:6px;text-align:center">Lielie punkti (LP), mazo punktu bilance mazāk. ${rd?rd+'. kārta':'Kopā'} · ${cfg.round}${cfg.total?'/'+cfg.total:''}. kārta notiek: ${cfg.tables.map((tb,i)=>esc(tb.n)+' '+prog(i)).join(' · ')}</small></div>`}
 window.addEventListener('resize',()=>{if(view==='tv')render()});
 // ---- galda ierīce ----
-function tableV(){if(!cfg)return hdr('Galds')+'<div class=card>Ielādē…</div>';
+function tableV(){if(!cfg)return hdr('Galds')+loadCard();
 if(tbl==null||!cfg.tables[tbl])return hdr('Izvēlies savu galdu')+cfg.tables.map((t,i)=>`<button class=big onclick="pick(${i})"><b>${esc(t.n)}</b><br><small class=pln>${t.players.map(esc).join(', ')}</small></button>`).join('');
 const T=cfg.tables[tbl],rs=hands(tbl).sort((a,b)=>a.t-b.t),dn=cfg.tables.filter((_,i)=>done(i)).length;
 initH(T.players,rs);
@@ -623,28 +650,38 @@ function autoDl(pl,rs){for(let k=rs.length-1;k>=0;k--){if(rs[k].dl){const i=pl.i
 let pendDl=null;
 function dlFor(pl,rs){let d=autoDl(pl,rs);if(pendDl&&rs.length===pendDl.n){const i=pl.indexOf(pendDl.p);if(i>=0)d=i;pendDl=null}return d}
 function initH(pl,rs){rs=rs||[];
-if(!H||H.pl.join('|')!==pl.join('|')){let d=dlFor(pl,rs);if(!rs.length){try{const T0=cfg&&cfg.tables&&tbl!=null?cfg.tables[tbl]:null;const dn=(T0&&T0.dl)||drawnDl[sbKey()];if(dn){const i=pl.indexOf(dn);if(i>=0)d=i}}catch(e){}}H={pl,dealer:d,n:rs.length,chg:false,main:null,g:null,o:null,c:{}}}
-else if(H.n!==rs.length){H.n=rs.length;H.dealer=dlFor(pl,rs);if(pl.length>3&&H.main===pl[H.dealer])H.main=null}
+if(!H||H.pl.join('|')!==pl.join('|')){let d=dlFor(pl,rs);if(!rs.length){try{const T0=cfg&&cfg.tables&&tbl!=null?cfg.tables[tbl]:null;const dn=(T0&&T0.dl)||drawnDl[sbKey()];if(dn){const i=pl.indexOf(dn);if(i>=0)d=i}}catch(e){}}H={pl,dealer:d,n:rs.length,chg:false,main:null,g:null,o:null,step:null,c:{}}}
+else if(H.n!==rs.length){H.n=rs.length;H.dealer=dlFor(pl,rs);H.step=null;if(pl.length>3&&H.main===pl[H.dealer])H.main=null}
 H.rs=rs}
 let ordEd=false,dlPick=false;
 function togOrd(){const was=ordEd;ordEd=!ordEd;dlPick=false;if(was&&!ordEd){try{ls.set(sbKey(),1)}catch(e){}syncDl()}render()}
 function togDlPick(){dlPick=!dlPick;render()}
 const ordBtn=()=>`<div style="text-align:right">${ordEd?`<button class="${dlPick?'on':''}" style="min-height:0;padding:5px 10px;font-size:13px" onclick="togDlPick()">🃏 Izvēlēties dalītāju</button>`:''}<button class="${ordEd?'on':''}" style="min-height:0;padding:5px 10px;font-size:13px" onclick="togOrd()">${ordEd?'Gatavs':'Mainīt secību/dalītāju'}</button></div>`;
 function setDl(i){if(!H||!dlPick)return;H.dealer=i;dlPick=false;if(H.pl.length>3&&H.main===H.pl[i])H.main=null;syncDl();render()}
+function needMain(){return !!H&&!['Custom','Pule'].includes(H.g)}
+function autoStep(){if(needMain()&&H.main==null)return 'main';if(!H.g)return 'game';return 'result'}
+function togStep(k){if(!H)return;H.step=H.step===k?null:k;render()}
 function hand(pl,sv,rs){saver=sv;initH(pl,rs);
-const P=pl.length>3?pl.filter((_,i)=>i!==H.dealer):pl,d=deltas();
-const B=(on,k,v,l)=>`<button class="${on?'on':''}" onclick="hs('${k}',${v})">${esc(l)}</button>`;
-return `<div class=card><h3>Jauna partija</h3>${R().mode==='P'?`<div class=lbl>Pules uz galda: <b>${pool(H.rs)}</b></div>`:''}
-${pl.length>3?`<div class=lbl>Dalītājs (nespēlē) <button onclick="H.chg=!H.chg;render()" style="min-height:0;padding:4px 10px">mainīt</button></div>${H.chg?pl.map((p,i)=>B(H.dealer===i,'dealer',i,p)).join(''):`<b>${esc(pl[H.dealer])}</b>`}`:''}
-${!['Custom','Pule'].includes(H.g)?`<div class=lbl>${H.g==='Galdiņš'?'Kas zaudēja':'Kas spēlēja (lielais)'}</div>${P.map(p=>B(H.main===p,'main',pl.indexOf(p),p)).join('')}`:''}
-<div class=lbl>Spēle</div>${Object.keys(GM()).map((g,i)=>B(H.g===g,'g',i,gl(g))).join('')}
-${H.g&&!['Custom','Pule'].includes(H.g)?`<div class=lbl>Rezultāts (spēlētājs / katrs pārējais)</div>${GM()[H.g].map((o,i)=>B(H.o===i,'o',i,o[0]+' ('+fmt(o[1]*R().opp*(pl.length-1))+' / '+fmt(-o[1]*R().opp)+')')).join('')}`:''}
-${H.g==='Custom'?`<div class=lbl>Punkti katram spēlētājam</div>${pl.map(p=>`<div class=bar><span style="flex:1">${esc(p)}</span><input style="width:110px" type=number step=any inputmode=decimal value="${H.c[p]??''}" oninput="H.c[${JSON.stringify(p).replace(/"/g,'&quot;')}]=this.value;upd()"></div>`).join('')}`:''}
-<div id=pv>${pvH(d)}</div>
-<button class=pri ${d?'':'disabled'} id=sv onclick="hsave()" style="width:100%;margin-top:8px">Saglabāt partiju</button></div>`}
+ const P=pl.length>3?pl.filter((_,i)=>i!==H.dealer):pl,d=deltas();
+ const B=(on,k,v,l)=>`<button class="${on?'on':''}" onclick="hs('${k}',${v})">${esc(l)}</button>`;
+ const op=H.step||autoStep(),nm=needMain();
+ const sumMain=nm&&H.main!=null?esc(H.main):'',sumGame=H.g?esc(gl(H.g)):'';
+ const resLbl=nm&&H.g&&H.o!=null?GM()[H.g][H.o]:null;
+ const sumRes=H.g==='Custom'?(pl.every(p=>H.c[p]!==undefined&&H.c[p]!=='')?'Ievadīts':''):resLbl?esc(resLbl[0]+' ('+fmt(resLbl[1]*R().opp*(pl.length-1))+' / '+fmt(-resLbl[1]*R().opp)+')'):'';
+ const step=(k,n,t,val,body)=>`<div class="pstep${val?' done':''}"><div class="pstep-h" onclick="togStep('${k}')"><span class="pstep-n">${val?'✓':n}</span><span class="pstep-t">${t}</span><span class="pstep-v">${val}</span><span class="pstep-a">${op===k?'▴':'▾'}</span></div>${op===k?`<div class="pstep-b">${body}</div>`:''}</div>`;
+ const mainStep=nm?step('main',1,esc(H.g==='Galdiņš'?'Kas zaudēja':'Kas spēlēja (lielais)'),sumMain,P.map(p=>B(H.main===p,'main',pl.indexOf(p),p)).join('')):'';
+ const gameStep=step('game',nm?2:1,esc('Spēle'),sumGame,Object.keys(GM()).map((g,i)=>B(H.g===g,'g',i,gl(g))).join(''));
+ const resTitle=H.g==='Custom'?'Punkti katram spēlētājam':H.g==='Pule'?'Rezultāts':'Rezultāts (spēlētājs / katrs pārējais)';
+ const resBody=H.g==='Custom'?`<div class=lbl>Punkti katram spēlētājam</div>${pl.map(p=>`<div class=bar><span style="flex:1">${esc(p)}</span><input style="width:110px" type=number step=any inputmode=decimal value="${H.c[p]??''}" oninput="H.c[${JSON.stringify(p).replace(/"/g,'&quot;')}]=this.value;upd()"></div>`).join('')}`:H.g==='Pule'?'<div class=mu>Visi nopasē — katram −1 punkts.</div>':H.g?GM()[H.g].map((o,i)=>B(H.o===i,'o',i,o[0]+' ('+fmt(o[1]*R().opp*(pl.length-1))+' / '+fmt(-o[1]*R().opp)+')')).join(''):'<div class=mu>Vispirms izvēlies spēli.</div>';
+ const resStep=step('result',nm?3:2,esc(resTitle),sumRes,resBody);
+ return `<div class=card><h3>Jauna partija</h3>${R().mode==='P'?`<div class=lbl>Pules uz galda: <b>${pool(H.rs)}</b></div>`:''}
+ ${pl.length>3?`<div class=lbl>Dalītājs (nespēlē) <button onclick="H.chg=!H.chg;render()" style="min-height:0;padding:4px 10px">mainīt</button></div>${H.chg?pl.map((p,i)=>B(H.dealer===i,'dealer',i,p)).join(''):`<b>${esc(pl[H.dealer])}</b>`}`:''}
+ ${mainStep}${gameStep}${resStep}
+ <div id=pv>${pvH(d)}</div>
+ <button class=pri ${d?'':'disabled'} id=sv onclick="hsave()" style="width:100%;margin-top:8px">Saglabāt partiju</button></div>`}
 function pvH(d){return d?Object.entries(d).map(([p,v])=>`${esc(p)} <b class="${v<0?'n':''}">${fmt(v)}</b>`).join(' · '):'<span class=mu>Aizpildi laukus augstāk</span>'}
 function upd(){const d=deltas();$('#pv').innerHTML=pvH(d);$('#sv').disabled=!d}
-function hs(k,v){if(!H){render();return}if(k==='dealer'){H.dealer=v;if(H.main===H.pl[v])H.main=null}else if(k==='main')H.main=H.pl[v];else if(k==='g'){H.g=Object.keys(GM())[v];H.o=null}else H.o=v;render()}
+function hs(k,v){if(!H){render();return}if(k==='dealer'){H.dealer=v;if(H.main===H.pl[v])H.main=null}else if(k==='main'){H.main=H.pl[v];H.step=null}else if(k==='g'){H.g=Object.keys(GM())[v];H.o=null;H.step=null}else{H.o=v;H.step=null}render()}
 function deltas(){const pl=H.pl,n=pl.length,d={};H.plc=0;if(n>3&&H.dealer<0)return null;
 if(H.g==='Custom'){if(pl.every(p=>H.c[p]===undefined||H.c[p]===''))return null;pl.forEach(p=>d[p]=+H.c[p]||0);return d}
 if(H.g==='Pule'){pl.forEach(p=>d[p]=-1);H.plc=1;return d}
