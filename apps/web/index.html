@@ -583,7 +583,11 @@ function undoS(){if(solo.rounds.length&&confirm('Dzēst pēdējo partiju?')){con
 function soloNew(){if(confirm('Dzēst šī galda spēlētājus un rezultātus?')){if(sc>=2){solos.splice(sc,1);sc=sc-1;solo=solos[sc];ls.set('sc',sc);ls.set('solos',solos)}else{solo={players:[],rounds:[]};svSolo()}render()}}
 function board(pl,rs,fn){initH(pl,rs);const t=totals(rs);return `<div class=sb id=ol data-fn="${fn}">${pl.map((p,i)=>`<div data-i="${i}" class="${H.dealer===i?'dl':''}" onclick="setDl(${i})">${ordEd?'<span class=hd onclick="event.stopPropagation()" onpointerdown="dgS(event,this)" onpointermove="dgM(event)" onpointerup="dgE()" onpointercancel="dgE()">⠿</span>':''}<b>${esc(p)}</b><span class="${(t[p]||0)<0?'n':''}">${fmt(t[p]||0)}</span></div>`).join('')}</div><small class=mu>${ordEd?(dlPick?'Spied uz spēlētāja, kurš kļūs par dalītāju.':'Velc ⠿, lai mainītu vietas, vai spied „Izvēlēties dalītāju”. Kad gatavs, nospied „Gatavs”.'):''}</small>`}
 function fmtT(ts){if(!ts)return '';try{const d=new Date(ts);return d.toLocaleString('lv-LV',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
-function hist(rs,u){return `<div class=card><h3>Partijas (${rs.length})</h3>${rs.slice().reverse().map((r,i)=>{const tm=r.ed?fmtT(r.ed)+' · labots':fmtT(r.t);return `<div class="h ${i===0?'last':''}">#${rs.length-i} · ${esc(r.g==='Custom'?'Cits':r.g==='Pule'?'Visi nopasē (pule)':r.g)}${r.o!==r.g?' · '+esc(r.o):''}${tm?` <small class=mu>· ${tm}</small>`:''}<div>${Object.entries(r.d).map(([p,v])=>`<span class=pp><span>${esc(p)}</span><b class="${v<0?'n':''}">${fmt(v)}</b></span>`).join('')}</div></div>`}).join('')||'<span class=mu>Vēl nav partiju.</span>'}${rs.length?`<button onclick="${u}">Atcelt pēdējo partiju</button>`:''}</div>`}
+let histAll=false;
+function hist(rs,u){const rev=rs.slice().reverse(),list=histAll?rev:rev.slice(0,3);
+ return `<div class=card><h3>Partijas (${rs.length})</h3>${list.map((r,i)=>{const tm=r.ed?fmtT(r.ed)+' · labots':fmtT(r.t);return `<div class="h ${i===0?'last':''}">#${rs.length-i} · ${esc(r.g==='Custom'?'Cits':r.g==='Pule'?'Visi nopasē (pule)':r.g)}${r.o!==r.g?' · '+esc(r.o):''}${tm?` <small class=mu>· ${tm}</small>`:''}<div>${Object.entries(r.d).map(([p,v])=>`<span class=pp><span>${esc(p)}</span><b class="${v<0?'n':''}">${fmt(v)}</b></span>`).join('')}</div></div>`}).join('')||'<span class=mu>Vēl nav partiju.</span>'}
+ ${rs.length>3?`<button onclick="histAll=!histAll;render()">${histAll?'Rādīt tikai pēdējās 3':'Rādīt visas ('+rs.length+')'}</button>`:''}
+ ${rs.length?`<button onclick="${u}">Atcelt pēdējo partiju</button>`:''}</div>`}
 // ---- noteikumu redaktors ----
 const rin=(r,open)=>{const B0=PRE.MG.games,m=r.mode||'MG',miss=Object.keys(B0).filter(n=>!r.games[n]),base=(n,l)=>{const b=B0[n]&&B0[n].find(o=>o[0]===l);return b?b[1]:''};
 return `<div id=rw><details id=rd data-m="${m}" ${open?'open':''} class=card><summary><b>Punktu noteikumi</b> <small>· ${m}</small></summary>
@@ -674,9 +678,11 @@ function hand(pl,sv,rs){saver=sv;initH(pl,rs);
  const resTitle=H.g==='Custom'?'Punkti katram spēlētājam':H.g==='Pule'?'Rezultāts':'Rezultāts (spēlētājs / katrs pārējais)';
  const resBody=H.g==='Custom'?`<div class=lbl>Punkti katram spēlētājam</div>${pl.map(p=>`<div class=bar><span style="flex:1">${esc(p)}</span><input style="width:110px" type=number step=any inputmode=decimal value="${H.c[p]??''}" oninput="H.c[${JSON.stringify(p).replace(/"/g,'&quot;')}]=this.value;upd()"></div>`).join('')}`:H.g==='Pule'?'<div class=mu>Visi nopasē — katram −1 punkts.</div>':H.g?GM()[H.g].map((o,i)=>B(H.o===i,'o',i,o[0]+' ('+fmt(o[1]*R().opp*(pl.length-1))+' / '+fmt(-o[1]*R().opp)+')')).join(''):'<div class=mu>Vispirms izvēlies spēli.</div>';
  const resStep=step('result',nm?3:2,esc(resTitle),sumRes,resBody);
+ const stAll=nm?[['main',mainStep],['game',gameStep],['result',resStep]]:[['game',gameStep],['result',resStep]];
+ const stepHtml=stAll.filter(s=>s[0]===op).concat(stAll.filter(s=>s[0]!==op)).map(s=>s[1]).join('');
  return `<div class=card><h3>Jauna partija</h3>${R().mode==='P'?`<div class=lbl>Pules uz galda: <b>${pool(H.rs)}</b></div>`:''}
  ${pl.length>3?`<div class=lbl>Dalītājs (nespēlē) <button onclick="H.chg=!H.chg;render()" style="min-height:0;padding:4px 10px">mainīt</button></div>${H.chg?pl.map((p,i)=>B(H.dealer===i,'dealer',i,p)).join(''):`<b>${esc(pl[H.dealer])}</b>`}`:''}
- ${mainStep}${gameStep}${resStep}
+ ${stepHtml}
  <div id=pv>${pvH(d)}</div>
  <button class=pri ${d?'':'disabled'} id=sv onclick="hsave()" style="width:100%;margin-top:8px">Saglabāt partiju</button></div>`}
 function pvH(d){return d?Object.entries(d).map(([p,v])=>`${esc(p)} <b class="${v<0?'n':''}">${fmt(v)}</b>`).join(' · '):'<span class=mu>Aizpildi laukus augstāk</span>'}
