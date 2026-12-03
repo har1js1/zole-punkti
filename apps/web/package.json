@@ -1,0 +1,6 @@
+{
+  "name": "@zole/web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Latvian Zole scoreboard UI. Served by @zole/server from index.html."
+}

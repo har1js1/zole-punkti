@@ -1,4 +1,4 @@
-// Zole server: vairāki turnīri ar parolēm. Palaid:  node server.js
+// Zole server: vairāki turnīri ar parolēm. Palaid no repozitorija saknes:  pnpm dev
 // Atjauninājumi uz ierīcēm tiek sūtīti kā mazi "izmaiņu" ziņojumi (nevis viss turnīrs katru reizi).
 const http=require('http'),fs=require('fs'),path=require('path'),os=require('os'),crypto=require('crypto'),zlib=require('zlib');
 const PORT=process.env.PORT||3000,F=process.env.DATA_FILE||path.join(__dirname,'data.json');
@@ -35,7 +35,8 @@ setInterval(()=>Object.values(clients).forEach(s=>s.forEach(c=>{if(c.writableLen
 setInterval(()=>{const o=Date.now()-6e5;for(const k in fails)if(fails[k].t<o)delete fails[k]},6e5);
 const json=(r,c,o)=>{const b=JSON.stringify(o||{});stat.api+=Buffer.byteLength(b);r.writeHead(c,{'Content-Type':'application/json'});r.end(b)};
 let idx={m:0,raw:null,gz:null};
-function page(q,r){const f=path.join(__dirname,'index.html'),m=fs.statSync(f).mtimeMs;if(idx.m!==m){idx.raw=fs.readFileSync(f);idx.gz=zlib.gzipSync(idx.raw);idx.m=m}
+const WEB=path.join(__dirname,'..','web','index.html');
+function page(q,r){const f=WEB,m=fs.statSync(f).mtimeMs;if(idx.m!==m){idx.raw=fs.readFileSync(f);idx.gz=zlib.gzipSync(idx.raw);idx.m=m}
   const gz=/\bgzip\b/.test(q.headers['accept-encoding']||'');r.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Vary':'Accept-Encoding',...(gz?{'Content-Encoding':'gzip'}:{})});const pb=gz?idx.gz:idx.raw;stat.page+=pb.length;r.end(pb)}
 const server=http.createServer((q,r)=>{
   const url=new URL(q.url,'http://x'),u=url.pathname;
@@ -49,7 +50,7 @@ const server=http.createServer((q,r)=>{
   if(q.method==='GET'&&u==='/api/list')return json(r,200,Object.entries(st.ts).map(([tid,t])=>({tid,name:t.cfg.name})));
   if(q.method==='GET'&&u==='/api/archive')return json(r,200,(st.arch||[]).map(a=>({id:a.id,name:a.name,savedAt:a.savedAt,players:(a.cfg&&a.cfg.players)||[],rounds:a.rounds?a.rounds.length:0})).reverse());
   if(q.method==='GET'&&u.startsWith('/api/archive/')){const id=u.slice(13);const a=(st.arch||[]).find(x=>x.id===id);return a?json(r,200,a):json(r,404)}
-  if(q.method==='GET'){try{return page(q,r)}catch(e){console.log('Cannot serve index.html:',e.message);r.writeHead(500,{'Content-Type':'text/plain; charset=utf-8'});return r.end('index.html nav atrasts serverī. Pārbaudi, vai fails index.html ir GitHub repozitorija saknē blakus server.js.')}}
+  if(q.method==='GET'){try{return page(q,r)}catch(e){console.log('Cannot serve index.html:',e.message);r.writeHead(500,{'Content-Type':'text/plain; charset=utf-8'});return r.end('index.html nav atrasts serverī. Pārbaudi, vai fails apps/web/index.html ir repozitorijā.')}}
   let body='';q.on('data',c=>{body+=c;if(body.length>1e6)q.destroy()});
   q.on('end',()=>{try{
     const b=body?JSON.parse(body):{},tk=q.headers['x-token'],hk=q.headers['x-host'];
@@ -118,7 +119,7 @@ const server=http.createServer((q,r)=>{
     json(r,404);
   }catch(e){json(r,400)}});
 });
-if(!fs.existsSync(path.join(__dirname,'index.html')))console.log('WARNING: index.html not found next to server.js ('+__dirname+')');
+if(!fs.existsSync(WEB))console.log('WARNING: index.html not found at '+WEB);
 loadRemote().then(()=>server.listen(PORT,'0.0.0.0',()=>{
   console.log('\nZole is running. Open one of these on your phones/tablets/TV (same Wi-Fi):\n');
   Object.values(os.networkInterfaces()).flat().filter(i=>i.family==='IPv4'&&!i.internal).forEach(i=>console.log('   http://'+i.address+':'+PORT));

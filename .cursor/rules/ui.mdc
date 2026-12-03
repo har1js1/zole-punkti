@@ -1,0 +1,14 @@
+---
+description: Scoreboard UI rules
+globs: apps/web/**/*.html
+alwaysApply: false
+---
+
+# UI
+
+- New screens are `view` values and a render function in `index.html`, registered in `render()` and `go()`.
+- Keep labels in Latvian, short, and usable on a phone at the table.
+- Touch targets stay large. The TV view (`tv`, `histtv`) uses the wide layout.
+- Solo mode stays in `localStorage`. Do not post it to the API.
+- After a mutation, update from the SSE event. Do not invent a second source of tournament state.
+- Excel export stays client-side unless a task moves it.

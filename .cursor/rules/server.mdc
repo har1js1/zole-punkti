@@ -1,0 +1,15 @@
+---
+description: API and persistence rules
+globs: apps/server/**/*.js
+alwaysApply: false
+---
+
+# Server
+
+- Keep the existing routes and JSON shapes in `docs/03-api.md`.
+- Host mutations require `X-Host` equal to `hk`. Other tournament mutations require `X-Token` equal to `tok`.
+- Hash passwords the same way: `sha256(tid + ':' + password)` and `sha256(tid + ':h:' + hostPassword)`.
+- Compare `ADMIN_PASSWORD` with the timing-safe hash compare already in `server.js`.
+- Cap bodies at 1 MB. Rate-limit join and admin.
+- Writes go through `save()` so disk and optional Upstash stay debounced.
+- Serve the page from `apps/web/index.html`.

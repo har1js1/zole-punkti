@@ -1,7 +1,13 @@
 {
-  "name": "zole-app",
+  "name": "zole-punkti",
   "version": "1.0.0",
   "private": true,
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" }
+  "packageManager": "pnpm@9.15.9",
+  "scripts": {
+    "start": "node apps/server/server.js",
+    "dev": "node apps/server/server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
 }

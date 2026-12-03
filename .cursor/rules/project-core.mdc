@@ -1,0 +1,13 @@
+---
+description: Core standards for the Zole punkti app
+alwaysApply: true
+---
+
+# Zole punkti
+
+- This repo is the live scoreboard. Keep tournament, scoring, and SSE behavior unless the task changes it.
+- User-facing UI is Latvian. Comments and docs are English.
+- Server code is `apps/server/server.js`. The UI is `apps/web/index.html`. Do not add a second app framework for a small change.
+- The server stores hands and broadcasts them. Standings are computed in the page.
+- No secrets, `.env`, or `data.json` in git.
+- Read `AGENTS.md` before a wide change.
