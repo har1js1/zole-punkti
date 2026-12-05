@@ -129,7 +129,11 @@ setInterval(tick,1000);setInterval(()=>{if(view==='home')loadList()},4000);
 let pinTopUntil=0;
 const hr=()=>{const a=document.activeElement;if(a&&a.classList&&(a.classList.contains('ep')||a.classList.contains('ti'))&&['host','tv'].includes(view))return;render();if(Date.now()<pinTopUntil)jumpTop()};
 const api=(p,m,b,host)=>{const t=myT[cur]||{};return fetch(p,{method:m,headers:{'Content-Type':'application/json','X-Token':t.token||'','X-Host':host&&t.host?t.host:''},body:b?JSON.stringify(b):undefined}).then(r=>{if(!r.ok)throw new Error(r.status===403?'nav atļaujas':'servera kļūda '+r.status);return r.json().catch(()=>({}))})};
-function syncDlFromCfg(){if(H&&H.pl&&cfg&&tbl!=null&&cfg.tables&&cfg.tables[tbl]&&cfg.tables[tbl].dl){const i=H.pl.indexOf(cfg.tables[tbl].dl);if(i>=0){H.dealer=i;try{drawnDl[sbKey()]=cfg.tables[tbl].dl}catch(e){}}}}
+function syncDlFromCfg(){if(!H||!H.pl||!cfg||tbl==null||!cfg.tables||!cfg.tables[tbl]||!cfg.tables[tbl].dl)return;const dl=cfg.tables[tbl].dl,i=H.pl.indexOf(dl);if(i<0)return;
+ // cfg.dl atkārto pēdējo zināmo dalītāju. To pašu vērtību vēlreiz neuzspiež, citādi pēc
+ // telefona atbloķēšanas (vai cita cfg atjauninājuma) dalītājs atlec atpakaļ pie iepriekšējā.
+ const k=sbKey();if(seenDl[k]===dl)return;
+ seenDl[k]=dl;H.dealer=i;try{drawnDl[k]=dl}catch(e){}}
 function applyCfg(c){const pr=cfg&&cfg.round;cfg=c&&c.limit?c:null;if(cfg&&pr!=null&&cfg.round!==pr){tbl=null;try{ls.set('tbl_'+cur,null)}catch(e){}}syncDlFromCfg()}
 function applyFull(c,rs){applyCfg(c);rounds=rs||[];syncDlFromCfg()}
 // Ja SSE pirmais ziņojums aizkavējas vai pazūd, turnīru ielādē ar parastu GET — "Ielādē…" nedrīkst iestrēgt
@@ -587,7 +591,7 @@ function saveT(rec){rec.tid=cfg.tid;rec.table=tbl;rec.rd=cfg.round;api('/api/t/'
 function undoT(){const rs=hands(tbl).sort((a,b)=>b.t-a.t);if(rs[0]&&confirm('Dzēst pēdējo partiju?')){pendDl=rs[0].dl?{p:rs[0].dl,n:rs.length-1}:null;api('/api/t/'+cur+'/round/'+rs[0].id,'DELETE').then(()=>{rounds=rounds.filter(r=>r.id!==rs[0].id);render()}).catch(e=>{pendDl=null;alert(e.message)})}}
 
 // ---- kārtas sākums galdā: secība un dalītāja izloze ----
-let drawing=false,drawnDl={},drawSched={};
+let drawing=false,drawnDl={},drawSched={},seenDl={};
 const sbKey=()=>'sb_'+cur+'_'+cfg.round+'_'+tbl;
 function startBanner(T,rs){if(rs.length||ls.get(sbKey(),0))return '';
 const dn=H&&drawnDl[sbKey()]&&H.pl[H.dealer]===drawnDl[sbKey()]?drawnDl[sbKey()]:null;
@@ -690,10 +694,15 @@ let saver=null;
 function autoDl(pl,rs){for(let k=rs.length-1;k>=0;k--){if(rs[k].dl){const i=pl.indexOf(rs[k].dl);if(i>=0)return (i+1)%pl.length}}return 0}
 let pendDl=null;
 function dlFor(pl,rs){let d=autoDl(pl,rs);if(pendDl&&rs.length===pendDl.n){const i=pl.indexOf(pendDl.p);if(i>=0)d=i;pendDl=null}return d}
+// Kārtas sākumā (vēl nav nevienas partijas) izmanto galdam saglabāto/izlozēto dalītāju,
+// lai visās ierīcēs un pēc lapas pārlādes būtu viens un tas pats dalītājs.
+function dlForRound(pl,rs){const pend=!!(pendDl&&rs.length===pendDl.n),d=dlFor(pl,rs);if(pend||rs.length)return d;
+ try{const T0=cfg&&cfg.tables&&tbl!=null?cfg.tables[tbl]:null,dn=(T0&&T0.dl)||drawnDl[sbKey()];if(dn){const i=pl.indexOf(dn);if(i>=0)return i}}catch(e){}
+ return d}
 function initH(pl,rs){rs=rs||[];
-if(!H||H.pl.join('|')!==pl.join('|')){let d=dlFor(pl,rs);if(!rs.length){try{const T0=cfg&&cfg.tables&&tbl!=null?cfg.tables[tbl]:null;const dn=(T0&&T0.dl)||drawnDl[sbKey()];if(dn){const i=pl.indexOf(dn);if(i>=0)d=i}}catch(e){}}H={pl,dealer:d,n:rs.length,chg:false,main:null,g:null,o:null,step:null,c:{}}}
-else if(H.n!==rs.length){H.n=rs.length;H.dealer=dlFor(pl,rs);H.step=null;if(pl.length>3&&H.main===pl[H.dealer])H.main=null}
-H.rs=rs}
+if(!H||H.pl.join('|')!==pl.join('|')){H={pl,dealer:dlForRound(pl,rs),n:rs.length,chg:false,main:null,g:null,o:null,step:null,c:{}}}
+else if(H.n!==rs.length){H.n=rs.length;H.dealer=dlForRound(pl,rs);H.step=null;if(pl.length>3&&H.main===pl[H.dealer])H.main=null}
+H.rs=rs;try{const T0=cfg&&cfg.tables&&tbl!=null?cfg.tables[tbl]:null;if(T0&&T0.dl)seenDl[sbKey()]=T0.dl}catch(e){}}
 let ordEd=false,dlPick=false;
 function togOrd(){const was=ordEd;ordEd=!ordEd;dlPick=false;if(was&&!ordEd){try{ls.set(sbKey(),1)}catch(e){}syncDl()}render()}
 function togDlPick(){dlPick=!dlPick;render()}
