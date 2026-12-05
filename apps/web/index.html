@@ -44,6 +44,10 @@ button.pri{color:#0a191e}
 .row.out{opacity:.55}
 .sb>div{cursor:pointer}.sb>div.dl{border-color:var(--gd);box-shadow:0 0 0 2px var(--gd),0 0 18px 4px rgba(216,182,92,.55)}
 .danger{background:#b3392f;border-color:#b3392f;color:#fff;font-weight:600}
+.histbtns{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.histbtns button{width:100%;margin:0;text-align:center}
+.histbtns .danger-o{color:var(--neg);border-color:#7d3b36;background:rgba(255,138,126,.08)}
+.histbtns .danger-o:active{border-color:var(--neg)}
 .bigtm{font-size:52px;font-weight:800;color:var(--gd);line-height:1.15}
 .g2{display:flex;justify-content:space-between;gap:10px;line-height:1.5}
 .row .sm{font-size:.55em;color:var(--mu);width:3.6em;text-align:right}.row .sm.n{color:var(--neg)}
@@ -586,8 +590,7 @@ function fmtT(ts){if(!ts)return '';try{const d=new Date(ts);return d.toLocaleStr
 let histAll=false;
 function hist(rs,u){const rev=rs.slice().reverse(),list=histAll?rev:rev.slice(0,3);
  return `<div class=card><h3>Partijas (${rs.length})</h3>${list.map((r,i)=>{const tm=r.ed?fmtT(r.ed)+' · labots':fmtT(r.t);return `<div class="h ${i===0?'last':''}">#${rs.length-i} · ${esc(r.g==='Custom'?'Cits':r.g==='Pule'?'Visi nopasē (pule)':r.g)}${r.o!==r.g?' · '+esc(r.o):''}${tm?` <small class=mu>· ${tm}</small>`:''}<div>${Object.entries(r.d).map(([p,v])=>`<span class=pp><span>${esc(p)}</span><b class="${v<0?'n':''}">${fmt(v)}</b></span>`).join('')}</div></div>`}).join('')||'<span class=mu>Vēl nav partiju.</span>'}
- ${rs.length>3?`<button onclick="histAll=!histAll;render()">${histAll?'Rādīt tikai pēdējās 3':'Rādīt visas ('+rs.length+')'}</button>`:''}
- ${rs.length?`<button onclick="${u}">Atcelt pēdējo partiju</button>`:''}</div>`}
+ ${rs.length?`<div class=histbtns>${rs.length>3?`<button onclick="histAll=!histAll;render()">${histAll?'Rādīt tikai pēdējās 3':'Rādīt visas ('+rs.length+')'}</button>`:''}<button class=danger-o onclick="${u}">Atcelt pēdējo partiju</button></div>`:''}</div>`}
 // ---- noteikumu redaktors ----
 const rin=(r,open)=>{const B0=PRE.MG.games,m=r.mode||'MG',miss=Object.keys(B0).filter(n=>!r.games[n]),base=(n,l)=>{const b=B0[n]&&B0[n].find(o=>o[0]===l);return b?b[1]:''};
 return `<div id=rw><details id=rd data-m="${m}" ${open?'open':''} class=card><summary><b>Punktu noteikumi</b> <small>· ${m}</small></summary>
