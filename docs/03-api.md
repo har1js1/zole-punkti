@@ -5,6 +5,7 @@ Default port 3000. JSON body cap 1 MB. Unknown GET paths return `apps/web/index.
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
 | GET | `/events?t&k` | join token `k` | SSE. Replay via `Last-Event-ID` |
+| GET | `/health` | — | Liveness: uptime, tournaments, connections, last save, Redis state |
 | GET | `/api/stats` | — | Process counters |
 | GET | `/api/list` | — | Active tournaments `{tid,name}[]` |
 | GET | `/api/archive` | — | Archive list |

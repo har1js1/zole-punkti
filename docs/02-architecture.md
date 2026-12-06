@@ -33,5 +33,9 @@ Standings and the Excel file are computed in the page from `cfg` and `rounds`. T
 
 - Disk: about 1.5 seconds after a change, write temp file, then rename.
 - Redis: at most once per `REDIS_SAVE_MS` (15 seconds), body prefixed with `gz:`.
+- Create, archive, delete, restore, and `cfg` changes reach Redis in about 1.5 seconds.
+- A failed Redis write is retried every 5 minutes until the copies match.
+- On boot the newer copy wins, compared by the `_saved` stamp; the other local file stays as `<DATA_FILE>.previous`.
+- Upstash is optional: if it is slow or unreachable, the server starts from disk (4 second timeout).
 - Shutdown flushes disk, then Redis.
 - Tournaments older than 10 days are dropped on save.
