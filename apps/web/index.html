@@ -104,6 +104,23 @@ input,textarea,select{border-radius:12px;background:#0b1f25}input:focus,textarea
 .pstep-v{flex:1;text-align:right;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--gd)}
 .pstep-a{color:var(--mu);flex:none;width:1em;text-align:center}
 .pstep-b{padding:0 14px 12px}.pstep-b button{margin-top:6px}
+/* ---- statistika ---- */
+.stt{width:100%;border-collapse:collapse;text-align:center}
+.stt th,.stt td{padding:7px 4px}
+.stt th{font-weight:600;line-height:1.15}
+.stt th:first-child,.stt td:first-child{text-align:left;padding-left:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stt .pc{display:block;font-size:11px;line-height:1.15;color:var(--mu)}
+.stt .ab{display:none}
+@media(max-width:600px){
+ .stt{table-layout:fixed;font-size:12px;font-variant-numeric:tabular-nums}
+ .stt th{overflow:hidden;font-size:11px}
+ .stt th,.stt td{padding:6px 1px}
+ .stt th:first-child,.stt td:first-child{padding-left:4px}
+ .stt .fw{display:none}
+ .stt .ab{display:inline}
+ .stt .mk{display:block;font-size:11px;line-height:1.1}
+ .stt .pc{font-size:10px}
+}
 </style></head><body><div class="w" id="app"></div>
 <script>
 const $=s=>document.querySelector(s);
@@ -461,7 +478,7 @@ let m=r.m;if(!m){const e=Object.entries(r.d),po=e.filter(y=>y[1]>0),ne=e.filter(
 if(!m||!S[m])return;const k={'Lielais':'L','Zole':'Z','Mazā zole':'M'}[r.g];
 if(k){S[m][k][1]++;if(r.d[m]>0)S[m][k][0]++}else if(r.g==='Galdiņš')S[m].G++});
 return Object.values(S).filter(x=>cfg.showOut||!(cfg.out||[]).includes(x.p)).sort((a,b)=>b.pts-a.pts)}
-const sc2=a=>a[1]?a[1]+' ('+Math.round(a[0]*100/a[1])+'%)':'–';
+const sc2=a=>a[1]?a[1]+'<span class=pc>'+Math.round(a[0]*100/a[1])+'%</span>':'–';
 let statSort='pts',statDir='desc',statSel=[],SCD=[];
 const SCC=['#d8b65c','#5bb690','#ff8a7e','#6fb1ff','#c792ea','#ffa94d','#e8eeee','#f06fa8'];
 const scol=p=>SCC[Math.max(0,statSel.indexOf(p))%SCC.length];
@@ -483,7 +500,7 @@ let mn0=Math.min(0,...ys),mx0=Math.max(0,...ys);
 if(mn0===mx0){mn0-=1;mx0+=1}
 const pad=Math.max((mx0-mn0)*0.08,1);
 const mn=mn0-pad,mx=mx0+pad,sp=mx-mn;
-const W=700,Hh=300,L=58,Rr=16,T=20,B=38,X=i=>L+(i/N)*(W-L-Rr),Y=v=>T+(mx-v)/sp*(Hh-T-B);
+const W=Math.round(Math.max(280,Math.min(innerWidth,720)-58)),Hh=300,L=W<430?42:58,Rr=W<430?10:16,T=20,B=W<430?34:38,X=i=>L+(i/N)*(W-L-Rr),Y=v=>T+(mx-v)/sp*(Hh-T-B);
 const rough=sp/6,mag=Math.pow(10,Math.floor(Math.log10(Math.max(rough,1e-9)))),norm=rough/mag;
 const f=(norm<=1.5?1:norm<=3?2:norm<=7?5:10)*mag;
 let grid='';
@@ -499,16 +516,15 @@ const lines=ser.map(q=>`<polyline points="${q.pts.map(z=>X(z.x)+','+Y(z.v)).join
 const dots=ser.map(q=>q.pts.filter(z=>z.di!==undefined).map(z=>`<circle data-d="${z.di}" cx="${X(z.x)}" cy="${Y(z.v)}" r="4" fill="${q.c}" stroke="#0a191e" stroke-width="1.5" style="cursor:pointer" onclick="sdot(${z.di})"/><circle cx="${X(z.x)}" cy="${Y(z.v)}" r="13" fill="transparent" style="cursor:pointer" onclick="sdot(${z.di})"/>`).join('')).join('');
 const leg=ser.map(q=>`<span class=chip style="background:${q.c};color:#0a191e;cursor:pointer" title="Spied, lai noņemtu" data-p="${esc(q.p)}" onclick="stP(this.dataset.p)">${esc(q.p)} ${fmt(q.v)} ✕</span>`).join('');
 return `<div class=card><h3>Punktu gaita</h3><div>${leg}<button onclick="stClr()" style="min-height:0;padding:4px 12px">Notīrīt</button></div>
-<div style="overflow-x:auto"><svg id=sch viewBox="0 0 ${W} ${Hh}" style="width:100%;min-width:420px;height:auto;display:block">${grid}${zero}${rl}${lines}${dots}${xt}<text x="${(L+W-Rr)/2}" y="${Hh-4}" text-anchor="middle" style="fill:var(--mu);font-size:11px">spēlētāja partijas nr.</text></svg></div>
-<div id=sdet style="min-height:2.8em;margin-top:6px"><span class=mu>Spied uz punkta, lai redzētu partiju. Spied uz spēlētāja vārda leģendā, lai noņemtu no grafika.</span></div>
-<small class=mu>Līnija kāpj vai krīt tikai tajās partijās, kurās spēlētājs piedalījies. Zeltainās svītras — kārtu maiņa.</small></div>`}
+<div style="overflow-x:auto"><svg id=sch viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto;display:block">${grid}${zero}${rl}${lines}${dots}${xt}<text x="${(L+W-Rr)/2}" y="${Hh-4}" text-anchor="middle" style="fill:var(--mu);font-size:11px">spēlētāja partijas nr.</text></svg></div>
+<div id=sdet style="margin-top:6px"></div></div>`}
 function stS(k){if(['L','Z','M'].includes(k)){if(statSort!==k){statSort=k;statDir='cnt'}else if(statDir==='cnt')statDir='asc';else if(statDir==='asc')statDir='desc';else statDir='cnt'}else{if(statSort!==k){statSort=k;statDir='desc'}else statDir=statDir==='desc'?'asc':'desc'}render()}
 function statsV(){if(!cfg)return hdr('Statistika')+loadCard();
 const pct=a=>a[1]?a[0]/a[1]:0;
 const key=x=>{if(['L','Z','M'].includes(statSort)){if(statDir==='cnt')return x[statSort][1];return pct(x[statSort])}return x[statSort]};
 const rows=calcStats().sort((a,b)=>{const ka=key(a),kb=key(b);return(statDir==='asc'?ka-kb:kb-ka)||b.pts-a.pts});
-const th=(k,l)=>{const on=statSort===k;let mark='';if(on){if(['L','Z','M'].includes(k))mark=statDir==='cnt'?' ↓':statDir==='asc'?' %↑':' %↓';else mark=statDir==='asc'?' ↑':' ↓'}return `<th style="cursor:pointer;padding:6px 4px;${on?'color:var(--gd);text-decoration:underline':''}" onclick="stS('${k}')">${l}${mark}</th>`};
-return hdr('Statistika')+`<div class=card style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;text-align:center"><tr class=mu><th style="text-align:left">Spēlētājs</th>${th('n','Partijas')}${th('L','Lielais')}${th('Z','Zole')}${th('M','Mazā zole')}${th('G','Galdiņš zaud.')}${th('pts','Punkti')}</tr>${rows.map(x=>`<tr data-p="${esc(x.p)}" onclick="stP(this.dataset.p)" style="border-top:1px solid var(--bd);cursor:pointer;${statSel.includes(x.p)?'background:rgba(216,182,92,.16)':''}"><td style="text-align:left;padding:8px 6px"><b>${statSel.includes(x.p)?`<span style="color:${scol(x.p)}">●</span> `:''}${esc(x.p)}</b></td><td>${x.n}</td><td>${sc2(x.L)}</td><td>${sc2(x.Z)}</td><td>${sc2(x.M)}</td><td>${x.G||'–'}</td><td style="color:${x.pts<0?'var(--neg)':'var(--gd)'};font-weight:700">${fmt(x.pts)}</td></tr>`).join('')}</table></div><small class=mu>Spied uz kolonnas nosaukuma, lai sakārtotu tabulu. Spied uz viena vai vairākiem spēlētājiem, lai zem tabulas redzētu viņu punktu grafiku.</small>${statChart()}`}
+const th=(k,l,s)=>{const on=statSort===k;let mark='';if(on){if(['L','Z','M'].includes(k))mark=statDir==='cnt'?' ↓':statDir==='asc'?' %↑':' %↓';else mark=statDir==='asc'?' ↑':' ↓'}return `<th style="cursor:pointer;${on?'color:var(--gd);text-decoration:underline':''}" onclick="stS('${k}')"><span class=fw>${l}</span><span class=ab>${s||l}</span><span class=mk>${mark}</span></th>`};
+return hdr('Statistika')+`<div class=card><table class=stt><colgroup><col style="width:27%"><col style="width:11%"><col style="width:13%"><col style="width:11%"><col style="width:13%"><col style="width:12%"><col style="width:13%"></colgroup><tr class=mu><th>Spēlētājs</th>${th('n','Partijas','Part.')}${th('L','Lielais','Liel.')}${th('Z','Zole','Zole')}${th('M','Mazā zole','Mazā')}${th('G','Galdiņš zaud.','Gald.')}${th('pts','Punkti','Pkt.')}</tr>${rows.map(x=>`<tr data-p="${esc(x.p)}" onclick="stP(this.dataset.p)" style="border-top:1px solid var(--bd);cursor:pointer;${statSel.includes(x.p)?'background:rgba(216,182,92,.16)':''}"><td><b>${statSel.includes(x.p)?`<span style="color:${scol(x.p)}">●</span> `:''}${esc(x.p)}</b></td><td>${x.n}</td><td>${sc2(x.L)}</td><td>${sc2(x.Z)}</td><td>${sc2(x.M)}</td><td>${x.G||'–'}</td><td style="color:${x.pts<0?'var(--neg)':'var(--gd)'};font-weight:700">${fmt(x.pts)}</td></tr>`).join('')}</table></div><small class=mu>Spied uz kolonnas nosaukuma, lai sakārtotu tabulu. Spied uz viena vai vairākiem spēlētājiem, lai zem tabulas redzētu viņu punktu grafiku.</small>${statChart()}`}
 function statRows(){const pc=a=>a[1]?Math.round(a[0]*100/a[1]):'';return [['Spēlētājs','Partijas','Lielais uzv.','Lielais kopā','Lielais %','Zole uzv.','Zole kopā','Zole %','Mazā zole uzv.','Mazā zole kopā','Mazā zole %','Galdiņš zaudēts','Punkti'],...calcStats().map(x=>[x.p,x.n,x.L[0],x.L[1],pc(x.L),x.Z[0],x.Z[1],pc(x.Z),x.M[0],x.M[1],pc(x.M),x.G,rn(x.pts)])]}
 let tvSel='t',tvMode='a',wasEnd=null,forgot=false;
 function tvs(x){tvSel=x;render()}
@@ -628,7 +644,7 @@ function fmtT(ts){if(!ts)return '';try{const d=new Date(ts);return d.toLocaleStr
 let histAll=false;
 function hist(rs,u){const rev=rs.slice().reverse(),list=histAll?rev:rev.slice(0,3);
  return `<div class=card><h3>Partijas (${rs.length})</h3>${list.map((r,i)=>{const tm=r.ed?fmtT(r.ed)+' · labots':fmtT(r.t);return `<div class="h ${i===0?'last':''}">#${rs.length-i} · ${esc(r.g==='Custom'?'Cits':r.g==='Pule'?'Visi nopasē (pule)':r.g)}${r.o!==r.g?' · '+esc(r.o):''}${tm?` <small class=mu>· ${tm}</small>`:''}<div>${Object.entries(r.d).map(([p,v])=>`<span class=pp><span>${esc(p)}</span><b class="${v<0?'n':''}">${fmt(v)}</b></span>`).join('')}</div></div>`}).join('')||'<span class=mu>Vēl nav partiju.</span>'}
- ${rs.length?`<div class=histbtns>${rs.length>3?`<button onclick="histAll=!histAll;render()">${histAll?'Rādīt tikai pēdējās 3':'Rādīt visas ('+rs.length+')'}</button>`:''}<button class=danger-o onclick="${u}">Atcelt pēdējo partiju</button></div>`:''}</div>`}
+ ${rs.length?`<div class=histbtns>${rs.length>3?`<button onclick="histAll=!histAll;render()">${histAll?'Rādīt tikai pēdējās 3':'Rādīt visas partijas ('+rs.length+')'}</button>`:''}<button class=danger-o onclick="${u}">Atcelt pēdējo partiju</button></div>`:''}</div>`}
 // ---- noteikumu redaktors ----
 const rin=(r,open)=>{const B0=PRE.MG.games,m=r.mode||'MG',miss=Object.keys(B0).filter(n=>!r.games[n]),base=(n,l)=>{const b=B0[n]&&B0[n].find(o=>o[0]===l);return b?b[1]:''};
 return `<div id=rw><details id=rd data-m="${m}" ${open?'open':''} class=card><summary><b>Punktu noteikumi</b> <small>· ${m}</small></summary>
