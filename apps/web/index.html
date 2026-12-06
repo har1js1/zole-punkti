@@ -479,16 +479,14 @@ if(!m||!S[m])return;const k={'Lielais':'L','Zole':'Z','Mazā zole':'M'}[r.g];
 if(k){S[m][k][1]++;if(r.d[m]>0)S[m][k][0]++}else if(r.g==='Galdiņš')S[m].G++});
 return Object.values(S).filter(x=>cfg.showOut||!(cfg.out||[]).includes(x.p)).sort((a,b)=>b.pts-a.pts)}
 const sc2=a=>a[1]?a[1]+'<span class=pc>'+Math.round(a[0]*100/a[1])+'%</span>':'–';
-let statSort='pts',statDir='desc',statSel=[],SCD=[],statZoom=1;
+let statSort='pts',statDir='desc',statSel=[],SCD=[];
 const SCC=['#d8b65c','#5bb690','#ff8a7e','#6fb1ff','#c792ea','#ffa94d','#e8eeee','#f06fa8'];
 const scol=p=>SCC[Math.max(0,statSel.indexOf(p))%SCC.length];
 function stP(p){const i=statSel.indexOf(p);if(i>=0)statSel.splice(i,1);else statSel.push(p);render()}
 function stClr(){statSel=[];render()}
-function stZ(f){const b=document.getElementById('schbox'),r=b&&b.scrollWidth>0?b.scrollLeft/b.scrollWidth:0;statZoom=Math.min(3,Math.max(0.2,+(statZoom*f).toFixed(2)));render();const n=document.getElementById('schbox');if(n)n.scrollLeft=r*n.scrollWidth}
-function stZReset(){statZoom=1;render()}
 function sdot(i){const e=$('#sdet'),x=SCD[i];if(!e||!x)return;
 e.innerHTML=`<b style="color:${x.c}">${esc(x.p)}</b> · partija #${x.g} · ${x.rd}. kārta · ${esc(x.gm)}${x.o&&x.o!==x.gm?' · '+esc(x.o):''}<br>Partijā <b style="color:${x.d<0?'var(--neg)':'var(--ac)'}">${fmt(x.d)}</b> · kopā <b style="color:var(--gd)">${fmt(x.v)}</b>`;
-document.querySelectorAll('#sch circle[data-d]').forEach(c=>c.setAttribute('r',+c.getAttribute('data-d')===i?6:3.5))}
+document.querySelectorAll('#sch circle[data-d]').forEach(c=>c.setAttribute('r',+c.getAttribute('data-d')===i?7:4))}
 function statChart(){const sel=statSel.filter(p=>cfg.players.includes(p));if(!sel.length)return '';
 const all=tRounds().filter(r=>r.d).sort((a,b)=>a.t-b.t);
 if(!all.length)return '<div class="card mu">Vēl nav nospēlētu partiju.</div>';
@@ -502,28 +500,23 @@ let mn0=Math.min(0,...ys),mx0=Math.max(0,...ys);
 if(mn0===mx0){mn0-=1;mx0+=1}
 const pad=Math.max((mx0-mn0)*0.08,1);
 const mn=mn0-pad,mx=mx0+pad,sp=mx-mn;
-const avail=Math.min(innerWidth,720)-58,minW=Math.max(560,72+N*44+20);
-const W=Math.round(Math.max(avail,minW)),Hh=330,L=52,Rr=18,T=26,B=44,X=i=>L+(i/N)*(W-L-Rr),Y=v=>T+(mx-v)/sp*(Hh-T-B);
+const W=Math.round(Math.max(280,Math.min(innerWidth,720)-58)),Hh=300,L=W<430?42:58,Rr=W<430?10:16,T=20,B=W<430?34:38,X=i=>L+(i/N)*(W-L-Rr),Y=v=>T+(mx-v)/sp*(Hh-T-B);
 const rough=sp/6,mag=Math.pow(10,Math.floor(Math.log10(Math.max(rough,1e-9)))),norm=rough/mag;
 const f=(norm<=1.5?1:norm<=3?2:norm<=7?5:10)*mag;
 let grid='';
 for(let v=Math.ceil(mn/f)*f,guard=0;v<=mx+1e-9&&guard<50;v=+(v+f).toFixed(10),guard++){
   const yy=Y(v);if(!isFinite(yy))continue;
-  grid+=`<line x1="${L}" x2="${W-Rr}" y1="${yy}" y2="${yy}" style="stroke:var(--bd)" stroke-opacity=".75"/><text x="${L-10}" y="${yy+4}" text-anchor="end" style="fill:var(--mu);font-size:11px">${rn(v)}</text>`;
+  grid+=`<line x1="${L}" x2="${W-Rr}" y1="${yy}" y2="${yy}" style="stroke:var(--bd)"/><text x="${L-8}" y="${yy+4}" text-anchor="end" style="fill:var(--mu);font-size:11px">${rn(v)}</text>`;
 }
-const bg=`<rect x="${L-8}" y="${T-10}" width="${W-L-Rr+16}" height="${Hh-T-B+18}" rx="14" fill="#0b1f25" fill-opacity=".65" stroke="var(--bd)" stroke-opacity=".7"/>`;
-const zero=`<line x1="${L}" x2="${W-Rr}" y1="${Y(0)}" y2="${Y(0)}" style="stroke:var(--gd)" stroke-opacity=".45" stroke-dasharray="3 4"/>`;
-const axis=`<line x1="${L}" x2="${W-Rr}" y1="${Hh-B}" y2="${Hh-B}" style="stroke:var(--bd)"/>`;
+const zero=`<line x1="${L}" x2="${W-Rr}" y1="${Y(0)}" y2="${Y(0)}" style="stroke:var(--mu)" stroke-dasharray="4 3"/>`;
 let rl='',seenRd=new Set();
-ser.forEach(q=>{let prevRd=null;q.pts.forEach(z=>{if(z.di===undefined)return;const rd=SCD[z.di].rd;if(prevRd!=null&&rd!==prevRd&&!seenRd.has(rd)){seenRd.add(rd);const x=X(z.x-.5);rl+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${Hh-B}" style="stroke:var(--gd)" stroke-opacity=".5" stroke-dasharray="2 5"/><text x="${x+5}" y="${T+11}" style="fill:var(--gd);font-size:10.5px;font-weight:600;paint-order:stroke;stroke:#0b1f25;stroke-width:3px;stroke-linejoin:round">${rd}. kārta</text>`}prevRd=rd})});
-const ex=Math.max(1,Math.ceil(N/18));let xt='';for(let i=0;i<=N;i+=ex)xt+=`<text x="${X(i)}" y="${Hh-B+18}" text-anchor="middle" style="fill:var(--mu);font-size:11px">${i}</text>`;
-const area=ser.length===1?`<path d="M${X(0)} ${Y(0)} ${ser[0].pts.map(z=>`L${X(z.x)} ${Y(z.v)}`).join(' ')} L${X(ser[0].pts[ser[0].pts.length-1].x)} ${Y(0)} Z" fill="${ser[0].c}" fill-opacity=".1"/>`:'';
-const lines=ser.map(q=>{const pts=q.pts.map(z=>X(z.x)+','+Y(z.v)).join(' ');return `<polyline points="${pts}" fill="none" stroke="${q.c}" stroke-width="7" stroke-opacity=".12" stroke-linecap="round" stroke-linejoin="round"/><polyline points="${pts}" fill="none" stroke="${q.c}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`}).join('');
-const dots=ser.map(q=>q.pts.filter(z=>z.di!==undefined).map(z=>`<circle data-d="${z.di}" cx="${X(z.x)}" cy="${Y(z.v)}" r="3.5" fill="${q.c}" stroke="#07171c" stroke-width="2" style="cursor:pointer" onclick="sdot(${z.di})"/><circle cx="${X(z.x)}" cy="${Y(z.v)}" r="12" fill="transparent" style="cursor:pointer" onclick="sdot(${z.di})"/>`).join('')).join('');
+ser.forEach(q=>{let prevRd=null;q.pts.forEach(z=>{if(z.di===undefined)return;const rd=SCD[z.di].rd;if(prevRd!=null&&rd!==prevRd&&!seenRd.has(rd)){seenRd.add(rd);const x=X(z.x-.5);rl+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${Hh-B}" style="stroke:var(--gd)" stroke-dasharray="2 4" opacity=".7"/><text x="${x+3}" y="${T+10}" style="fill:var(--gd);font-size:11px">${rd}. kārta</text>`}prevRd=rd})});
+const ex=Math.max(1,Math.ceil(N/10));let xt='';for(let i=0;i<=N;i+=ex)xt+=`<text x="${X(i)}" y="${Hh-B+16}" text-anchor="middle" style="fill:var(--mu);font-size:11px">${i}</text>`;
+const lines=ser.map(q=>`<polyline points="${q.pts.map(z=>X(z.x)+','+Y(z.v)).join(' ')}" fill="none" stroke="${q.c}" stroke-width="2.5" stroke-linejoin="round"/>`).join('');
+const dots=ser.map(q=>q.pts.filter(z=>z.di!==undefined).map(z=>`<circle data-d="${z.di}" cx="${X(z.x)}" cy="${Y(z.v)}" r="4" fill="${q.c}" stroke="#0a191e" stroke-width="1.5" style="cursor:pointer" onclick="sdot(${z.di})"/><circle cx="${X(z.x)}" cy="${Y(z.v)}" r="13" fill="transparent" style="cursor:pointer" onclick="sdot(${z.di})"/>`).join('')).join('');
 const leg=ser.map(q=>`<span class=chip style="background:${q.c};color:#0a191e;cursor:pointer" title="Spied, lai noņemtu" data-p="${esc(q.p)}" onclick="stP(this.dataset.p)">${esc(q.p)} ${fmt(q.v)} ✕</span>`).join('');
-const zoom=`<span style="display:inline-flex;align-items:center;gap:2px;margin-left:auto"><button title="Attālināt" onclick="stZ(0.8)" style="min-height:36px;padding:2px 12px;margin:0;font-size:18px;line-height:1.2">−</button><span onclick="stZReset()" title="Atiestatīt tuvinājumu" style="font-size:12px;color:var(--mu);min-width:3.4em;text-align:center;cursor:pointer">${Math.round(statZoom*100)}%</span><button title="Tuvināt" onclick="stZ(1.25)" style="min-height:36px;padding:2px 12px;margin:0;font-size:18px;line-height:1.2">+</button></span>`;
-return `<div class=card><h3>Punktu gaita</h3><div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px">${leg}<button onclick="stClr()" style="min-height:0;padding:4px 12px">Notīrīt</button>${zoom}</div>
-<div id=schbox style="overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;margin-top:6px"><svg id=sch viewBox="0 0 ${W} ${Hh}" style="width:100%;min-width:${Math.round(W*statZoom)}px;height:auto;display:block">${bg}${area}${grid}${zero}${axis}${rl}${lines}${dots}${xt}<text x="${(L+W-Rr)/2}" y="${Hh-6}" text-anchor="middle" style="fill:var(--mu);font-size:10.5px">spēlētāja partijas nr.</text></svg></div>
+return `<div class=card><h3>Punktu gaita</h3><div>${leg}<button onclick="stClr()" style="min-height:0;padding:4px 12px">Notīrīt</button></div>
+<div style="overflow-x:auto"><svg id=sch viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto;display:block">${grid}${zero}${rl}${lines}${dots}${xt}<text x="${(L+W-Rr)/2}" y="${Hh-4}" text-anchor="middle" style="fill:var(--mu);font-size:11px">spēlētāja partijas nr.</text></svg></div>
 <div id=sdet style="margin-top:6px"></div></div>`}
 function stS(k){if(['L','Z','M'].includes(k)){if(statSort!==k){statSort=k;statDir='cnt'}else if(statDir==='cnt')statDir='asc';else if(statDir==='asc')statDir='desc';else statDir='cnt'}else{if(statSort!==k){statSort=k;statDir='desc'}else statDir=statDir==='desc'?'asc':'desc'}render()}
 function statsV(){if(!cfg)return hdr('Statistika')+loadCard();
