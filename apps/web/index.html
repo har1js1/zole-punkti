@@ -115,6 +115,11 @@ button.newtbl:active{background:rgba(216,182,92,.16)}
 .pstep-v{flex:0 1 auto;max-width:46%;text-align:right;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--gd)}
 .pstep-a{color:var(--mu);flex:none;width:1em;text-align:center}
 .pstep-b{padding:0 14px 12px}.pstep-b button{margin-top:6px}
+@media(max-width:520px){
+ .pstep-h{display:grid;grid-template-columns:24px minmax(0,1fr) 1em;grid-template-areas:"n t a" "n v a";column-gap:10px;row-gap:2px}
+ .pstep-n{grid-area:n}.pstep-t{grid-area:t;min-width:0}.pstep-a{grid-area:a}
+ .pstep-v{grid-area:v;max-width:none;text-align:left;white-space:normal;overflow:visible}
+}
 /* ---- statistika ---- */
 .stt{width:100%;border-collapse:collapse;text-align:center}
 .stt th,.stt td{padding:7px 4px}
@@ -796,7 +801,7 @@ const key=sbKey();if(dn&&drawnDl[key])drawnDl[key]=dn;
 const dn2=H&&H.pl?H.pl[H.dealer]:null;if(dn2&&cfg.tables[tbl])cfg.tables[tbl].dl=dn2;api('/api/t/'+cur+'/order','POST',{table:tbl,players:pl,dealer:dn2||undefined}).catch(e=>alert('Neizdevās: '+e.message))}
 // ---- partijas ievade ----
 let saver=null;
-const toneLbl=l=>{const s=String(l),m=/^(Zaudējums, nav stiķu|Zaudējums|Zaudētājs|Uzvara)(?=\s|$|\(|[,.;:!?–—])/.exec(s);return m?`<span class="${m[1]==='Uzvara'?'win':'lose'}">${esc(m[1])}</span>${esc(s.slice(m[1].length))}`:esc(s)};
+const toneLbl=l=>{const s=String(l),m=/^(Zaudējums, nav stiķu|Zaudējums|Zaudētājs|Uzvara)(?=\s|$|\(|[,.;:!?–—])/.exec(s);return m?`<span class="${m[1]==='Uzvara'?'win':'lose'}">${esc(s)}</span>`:esc(s)};
 function autoDl(pl,rs){for(let k=rs.length-1;k>=0;k--){if(rs[k].dl){const i=pl.indexOf(rs[k].dl);if(i>=0)return (i+1)%pl.length}}return 0}
 let pendDl=null;
 function dlFor(pl,rs){let d=autoDl(pl,rs);if(pendDl&&rs.length===pendDl.n){const i=pl.indexOf(pendDl.p);if(i>=0)d=i;pendDl=null}return d}
