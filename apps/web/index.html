@@ -19,7 +19,7 @@ button.pri{background:var(--ac);color:var(--on);border-color:var(--ac);font-weig
 button.big{display:block;width:100%;text-align:left;margin:8px 0;padding:16px}
 input,textarea,select{width:100%;border:1.5px solid var(--bd);border-radius:10px;padding:11px;margin:4px 0;background:var(--bg)}
 .bar{display:flex;align-items:center;gap:8px}.bar b{flex:1;font-size:18px}
-.sb{display:flex;gap:8px}.sb>div{flex:1;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px;text-align:center}
+.sb{margin-top:18px;display:flex;gap:8px}.sb>div{flex:1;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px;text-align:center}
 .sb b{display:block;font-size:19px;overflow:hidden;text-overflow:ellipsis}.sb span{font-size:30px;font-weight:700}
 .n{color:var(--neg)}.h{padding:8px 0;border-bottom:1px solid var(--bd)}
 .lbl{margin:10px 0 2px;font-size:13px;color:var(--mu);text-transform:uppercase;letter-spacing:.04em}
@@ -796,7 +796,7 @@ const key=sbKey();if(dn&&drawnDl[key])drawnDl[key]=dn;
 const dn2=H&&H.pl?H.pl[H.dealer]:null;if(dn2&&cfg.tables[tbl])cfg.tables[tbl].dl=dn2;api('/api/t/'+cur+'/order','POST',{table:tbl,players:pl,dealer:dn2||undefined}).catch(e=>alert('Neizdevās: '+e.message))}
 // ---- partijas ievade ----
 let saver=null;
-const toneLbl=l=>{const s=String(l),m=/^(Uzvara|Zaudējums|Zaudētājs)(?=\s|$|[,.;:!?–—])/.exec(s);return m?`<span class="${m[1]==='Uzvara'?'win':'lose'}">${esc(s)}</span>`:esc(s)};
+const toneLbl=l=>{const s=String(l),m=/^(Zaudējums, nav stiķu|Zaudējums|Zaudētājs|Uzvara)(?=\s|$|\(|[,.;:!?–—])/.exec(s);return m?`<span class="${m[1]==='Uzvara'?'win':'lose'}">${esc(m[1])}</span>${esc(s.slice(m[1].length))}`:esc(s)};
 function autoDl(pl,rs){for(let k=rs.length-1;k>=0;k--){if(rs[k].dl){const i=pl.indexOf(rs[k].dl);if(i>=0)return (i+1)%pl.length}}return 0}
 let pendDl=null;
 function dlFor(pl,rs){let d=autoDl(pl,rs);if(pendDl&&rs.length===pendDl.n){const i=pl.indexOf(pendDl.p);if(i>=0)d=i;pendDl=null}return d}
@@ -812,7 +812,7 @@ H.rs=rs;try{const T0=cfg&&cfg.tables&&tbl!=null?cfg.tables[tbl]:null;if(T0&&T0.d
 let ordEd=false,dlPick=false;
 function togOrd(){const was=ordEd;ordEd=!ordEd;dlPick=false;if(was&&!ordEd){try{ls.set(sbKey(),1)}catch(e){}syncDl()}render()}
 function togDlPick(){dlPick=!dlPick;render()}
-const ordBtn=()=>`${ordEd?`<button class="bar-act ${dlPick?'on':''}" onclick="togDlPick()">🃏 <span class=full>Izvēlēties dalītāju</span><span class=short>Dalītājs</span></button>`:''}<button class="bar-act ${ordEd?'on':''}" onclick="togOrd()">↕ <span class=full>${ordEd?'Gatavs':'Mainīt secību/dalītāju'}</span><span class=short>${ordEd?'Gatavs':'Secība'}</span></button>`;
+const ordBtn=()=>`${ordEd?`<button class="bar-act ${dlPick?'on':''}" onclick="togDlPick()">🃏 <span class=full>Izvēlēties dalītāju</span><span class=short>Dalītājs</span></button>`:''}<button class="bar-act ${ordEd?'on':''}" onclick="togOrd()">↕ <span class=full>${ordEd?'Gatavs':'Mainīt secību/dalītāju'}</span><span class=short>${ordEd?'Gatavs':'Mainīt secību'}</span></button>`;
 function setDl(i){if(!H||!dlPick)return;H.dealer=i;dlPick=false;if(H.pl.length>3&&H.main===H.pl[i])H.main=null;syncDl();render()}
 function needMain(){return !!H&&!['Custom','Pule'].includes(H.g)}
 function autoStep(){if(needMain()&&H.main==null)return 'main';if(!H.g)return 'game';return 'result'}
