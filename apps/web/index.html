@@ -111,6 +111,8 @@ input,textarea,select{border-radius:12px;background:#0b1f25}input:focus,textarea
 .stt th:first-child,.stt td:first-child{text-align:left;padding-left:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stt .pc{display:block;font-size:11px;line-height:1.15;color:var(--mu)}
 .stt .ab{display:none}
+#schbox{scrollbar-width:none}
+#schbox::-webkit-scrollbar{display:none}
 @media(max-width:600px){
  .stt{table-layout:fixed;font-size:12px;font-variant-numeric:tabular-nums}
  .stt th{overflow:hidden;font-size:11px}
@@ -201,7 +203,7 @@ function bootRoute(){const h=(location.hash||'').replace(/^#\/?/,'');if(!h||h===
  try{history.replaceState({v:'home'},'','#home')}catch(e){}
  return false}
 function render(){const f={home:homeV,solo:soloV,tv:tvV,table:tableV,host:hostV,tcreate:createV,tmenu:menuV,stats:statsV,admin:adminV,hist:histListV,histv:histViewV,histmenu:histMenuV,histtv:tvV,histstats:statsV}[view];if(!f){view='home';return render()}
-try{const html=f();$('#app').className=(view==='tv'||view==='histtv')?'w wide':'w';$('#app').innerHTML=html;if(view==='tv'||view==='histtv'){try{fitTv()}catch(e){}}}catch(err){console.error(err);$('#app').className='w';if(view==='tv'||view==='histtv'){view='tmenu';$('#app').innerHTML=menuV()+'<div class=card style="margin-top:8px"><small class=n>Tabulu neizdevās atvērt. Mēģini vēlreiz.</small></div>'}else{$('#app').innerHTML='<div class=card>Kļūda. <button onclick="go(\'home\')">Sākums</button></div>'}}
+try{const html=f();$('#app').className=(view==='tv'||view==='histtv')?'w wide':'w';$('#app').innerHTML=html;if((view==='stats'||view==='histstats')&&statCtx){const b=$('#schbox');if(b){b.scrollLeft=statScroll;stPin()}}if(view==='tv'||view==='histtv'){try{fitTv()}catch(e){}}}catch(err){console.error(err);$('#app').className='w';if(view==='tv'||view==='histtv'){view='tmenu';$('#app').innerHTML=menuV()+'<div class=card style="margin-top:8px"><small class=n>Tabulu neizdevās atvērt. Mēģini vēlreiz.</small></div>'}else{$('#app').innerHTML='<div class=card>Kļūda. <button onclick="go(\'home\')">Sākums</button></div>'}}
 tick()}
 const hdr=t=>{const back=['table','tv','host','stats'].includes(view)?'tmenu':['histtv','histstats'].includes(view)?'histmenu':(view==='histmenu'||view==='histv')?'hist':(view==='hist'?'home':'home');return `<div class=bar><button onclick="navBack('${back}')">←</button><b>${esc(t)}</b></div>`};
 const tRounds=()=>cfg?rounds.filter(r=>r.tid===cfg.tid):[];
@@ -479,7 +481,8 @@ if(!m||!S[m])return;const k={'Lielais':'L','Zole':'Z','Mazā zole':'M'}[r.g];
 if(k){S[m][k][1]++;if(r.d[m]>0)S[m][k][0]++}else if(r.g==='Galdiņš')S[m].G++});
 return Object.values(S).filter(x=>cfg.showOut||!(cfg.out||[]).includes(x.p)).sort((a,b)=>b.pts-a.pts)}
 const sc2=a=>a[1]?a[1]+'<span class=pc>'+Math.round(a[0]*100/a[1])+'%</span>':'–';
-let statSort='pts',statDir='desc',statSel=[],SCD=[];
+let statSort='pts',statDir='desc',statSel=[],SCD=[],statZ=1,statCtx=null,statScroll=0,statStyle='line',SCDc=[];
+let stPts=new Map(),stPan=null,stPinch=null,stTap=null;
 const SCC=['#d8b65c','#5bb690','#ff8a7e','#6fb1ff','#c792ea','#ffa94d','#e8eeee','#f06fa8'];
 const scol=p=>SCC[Math.max(0,statSel.indexOf(p))%SCC.length];
 function stP(p){const i=statSel.indexOf(p);if(i>=0)statSel.splice(i,1);else statSel.push(p);render()}
@@ -487,44 +490,119 @@ function stClr(){statSel=[];render()}
 function sdot(i){const e=$('#sdet'),x=SCD[i];if(!e||!x)return;
 e.innerHTML=`<b style="color:${x.c}">${esc(x.p)}</b> · partija #${x.g} · ${x.rd}. kārta · ${esc(x.gm)}${x.o&&x.o!==x.gm?' · '+esc(x.o):''}<br>Partijā <b style="color:${x.d<0?'var(--neg)':'var(--ac)'}">${fmt(x.d)}</b> · kopā <b style="color:var(--gd)">${fmt(x.v)}</b>`;
 document.querySelectorAll('#sch circle[data-d]').forEach(c=>c.setAttribute('r',+c.getAttribute('data-d')===i?7:4))}
-function statChart(){const sel=statSel.filter(p=>cfg.players.includes(p));if(!sel.length)return '';
+function scdot(k){const e=$('#sdet'),x=SCDc[k];if(!e||!x)return;const ch=x.cl-x.o,rng=x.g0===x.g1?`Partija ${x.g0}`:`Partijas ${x.g0}–${x.g1}`;
+e.innerHTML=`<b style="color:${x.c}">${esc(x.p)}</b> · ${rng}<br>Sākums ${fmt(x.o)} → beigas <b style="color:${ch<0?'var(--neg)':'var(--ac)'}">${fmt(x.cl)}</b> · partijā <b style="color:${ch<0?'var(--neg)':'var(--ac)'}">${fmt(ch)}</b>`;
+document.querySelectorAll('#sch g[data-k] rect').forEach(r=>{const on=+r.parentNode.getAttribute('data-k')===k;r.setAttribute('stroke',on?'#fff':'none');r.setAttribute('stroke-width',on?'1.5':'0')})}
+function statChart(){const sel=statSel.filter(p=>cfg.players.includes(p));if(!sel.length){statCtx=null;return ''}
 const all=tRounds().filter(r=>r.d).sort((a,b)=>a.t-b.t);
-if(!all.length)return '<div class="card mu">Vēl nav nospēlētu partiju.</div>';
+if(!all.length){statCtx=null;return '<div class="card mu">Vēl nav nospēlētu partiju.</div>'}
 SCD=[];
 const ser=sel.map(p=>{let v=0,n=0;const pts=[{x:0,v:0}];
 all.forEach(r=>{if(p in r.d){v+=r.d[p];n++;const di=SCD.push({p,c:scol(p),g:n,rd:r.rd,gm:r.g==='Custom'?'Cits':r.g==='Pule'?'Visi nopasē (pule)':r.g,o:r.o,d:r.d[p],v})-1;pts.push({x:n,v,di})}});
 return {p,c:scol(p),pts,v,n}});
 const N=Math.max(1,...ser.map(q=>q.n));
+const grp=1,maxG=Math.max(1,...ser.map(q=>Math.ceil(q.n/grp)));
+SCDc=[];
+const cand=ser.map(q=>{const out=[];let open=0;const gs=q.pts.filter(z=>z.di!==undefined);
+ for(let i=0;i<gs.length;i+=grp){const part=gs.slice(i,i+grp),first=part[0],last=part[part.length-1];
+  const cur={p:q.p,c:q.c,rd:SCD[first.di].rd,g:Math.floor(i/grp)+1,g0:first.x,g1:last.x,n:part.length,o:open,h:Math.max(open,first.v),l:Math.min(open,first.v),cl:first.v};
+  part.forEach(z=>{if(z.v>cur.h)cur.h=z.v;if(z.v<cur.l)cur.l=z.v;cur.cl=z.v});
+  out.push(cur);open=cur.cl}
+ return out});
+cand.forEach(arr=>arr.forEach(x=>{x.k=SCDc.length;SCDc.push(x)}));
 const ys=ser.flatMap(q=>q.pts.map(z=>z.v));
 let mn0=Math.min(0,...ys),mx0=Math.max(0,...ys);
 if(mn0===mx0){mn0-=1;mx0+=1}
 const pad=Math.max((mx0-mn0)*0.08,1);
-const mn=mn0-pad,mx=mx0+pad,sp=mx-mn;
-const W=Math.round(Math.max(280,Math.min(innerWidth,720)-58)),Hh=300,L=W<430?42:58,Rr=W<430?10:16,T=20,B=W<430?34:38,X=i=>L+(i/N)*(W-L-Rr),Y=v=>T+(mx-v)/sp*(Hh-T-B);
-const rough=sp/6,mag=Math.pow(10,Math.floor(Math.log10(Math.max(rough,1e-9)))),norm=rough/mag;
-const f=(norm<=1.5?1:norm<=3?2:norm<=7?5:10)*mag;
-let grid='';
-for(let v=Math.ceil(mn/f)*f,guard=0;v<=mx+1e-9&&guard<50;v=+(v+f).toFixed(10),guard++){
-  const yy=Y(v);if(!isFinite(yy))continue;
-  grid+=`<line x1="${L}" x2="${W-Rr}" y1="${yy}" y2="${yy}" style="stroke:var(--bd)"/><text x="${L-8}" y="${yy+4}" text-anchor="end" style="fill:var(--mu);font-size:11px">${rn(v)}</text>`;
-}
-const zero=`<line x1="${L}" x2="${W-Rr}" y1="${Y(0)}" y2="${Y(0)}" style="stroke:var(--mu)" stroke-dasharray="4 3"/>`;
-let rl='',seenRd=new Set();
-ser.forEach(q=>{let prevRd=null;q.pts.forEach(z=>{if(z.di===undefined)return;const rd=SCD[z.di].rd;if(prevRd!=null&&rd!==prevRd&&!seenRd.has(rd)){seenRd.add(rd);const x=X(z.x-.5);rl+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${Hh-B}" style="stroke:var(--gd)" stroke-dasharray="2 4" opacity=".7"/><text x="${x+3}" y="${T+10}" style="fill:var(--gd);font-size:11px">${rd}. kārta</text>`}prevRd=rd})});
-const ex=Math.max(1,Math.ceil(N/10));let xt='';for(let i=0;i<=N;i+=ex)xt+=`<text x="${X(i)}" y="${Hh-B+16}" text-anchor="middle" style="fill:var(--mu);font-size:11px">${i}</text>`;
-const lines=ser.map(q=>`<polyline points="${q.pts.map(z=>X(z.x)+','+Y(z.v)).join(' ')}" fill="none" stroke="${q.c}" stroke-width="2.5" stroke-linejoin="round"/>`).join('');
-const dots=ser.map(q=>q.pts.filter(z=>z.di!==undefined).map(z=>`<circle data-d="${z.di}" cx="${X(z.x)}" cy="${Y(z.v)}" r="4" fill="${q.c}" stroke="#0a191e" stroke-width="1.5" style="cursor:pointer" onclick="sdot(${z.di})"/><circle cx="${X(z.x)}" cy="${Y(z.v)}" r="13" fill="transparent" style="cursor:pointer" onclick="sdot(${z.di})"/>`).join('')).join('');
+statCtx={ser,N,Hh:300,mn:mn0-pad,mx:mx0+pad,sp:(mx0+pad)-(mn0-pad),cand,grp,maxG};
 const leg=ser.map(q=>`<span class=chip style="background:${q.c};color:#0a191e;cursor:pointer" title="Spied, lai noņemtu" data-p="${esc(q.p)}" onclick="stP(this.dataset.p)">${esc(q.p)} ${fmt(q.v)} ✕</span>`).join('');
-return `<div class=card><h3>Punktu gaita</h3><div>${leg}<button onclick="stClr()" style="min-height:0;padding:4px 12px">Notīrīt</button></div>
-<div style="overflow-x:auto"><svg id=sch viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto;display:block">${grid}${zero}${rl}${lines}${dots}${xt}<text x="${(L+W-Rr)/2}" y="${Hh-4}" text-anchor="middle" style="fill:var(--mu);font-size:11px">spēlētāja partijas nr.</text></svg></div>
-<div id=sdet style="margin-top:6px"></div></div>`}
+const zoom=`<span style="display:inline-flex;align-items:center;gap:2px;margin-left:auto"><button title="Attālināt" onclick="stZoomAt(0.8)" style="min-height:36px;padding:4px 12px;font-size:18px;line-height:1.05">−</button><span id=schpct onclick="stResetZoom()" title="Atiestatīt tuvinājumu" style="font-size:12px;color:var(--mu);min-width:3.4em;text-align:center;cursor:pointer">${Math.round(statZ*100)}%</span><button title="Tuvināt" onclick="stZoomAt(1.25)" style="min-height:36px;padding:4px 12px;font-size:18px;line-height:1.05">+</button></span>`;
+const cm=statStyle==='candle';
+const ic=cm?`<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><polyline points="2,11 5,8 8,9.5 11,4 14,6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>`:`<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><line x1="3.5" y1="1.5" x2="3.5" y2="14.5" stroke="#26a69a" stroke-width="1.2"/><rect x="2" y="4" width="3" height="6" rx=".5" fill="#26a69a"/><line x1="10.5" y1="2.5" x2="10.5" y2="14" stroke="#ef5350" stroke-width="1.2"/><rect x="9" y="5.5" width="3" height="5.5" rx=".5" fill="#ef5350"/></svg>`;
+const hint=cm?'':'Divi pirksti — tuvināt · velc — pārvietot · % — atiestatīt';
+return `<div class=card><h3>Punktu gaita</h3><div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px">${leg}<button onclick="stClr()" style="min-height:0;padding:4px 12px">Notīrīt</button>${zoom}</div>
+<div id=schbox ondblclick="stResetZoom()" style="overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;margin-top:6px">${stSvg(statZ)}</div>
+<div style="display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap"><small class=mu style="flex:1;min-width:170px;font-size:12px">${hint}</small><button onclick="stStyle()" title="${cm?'Rādīt līniju':'Rādīt sveces'}" aria-label="${cm?'Rādīt līniju':'Rādīt sveces'}" style="display:inline-flex;align-items:center;justify-content:center;width:36px;min-height:32px;padding:0;margin:0;border-radius:10px;${cm?'border-color:var(--gd);color:var(--gd);background:rgba(216,182,92,.14)':''}">${ic}</button></div><div id=sdet style="margin-top:6px"></div></div>`}
+const stBaseW=()=>Math.round(Math.max(280,Math.min(innerWidth,720)-58));
+function stGeo(z){const c=statCtx,b=stBaseW(),W=Math.round(b*z),Hh=c.Hh,sm=b<430,L=sm?42:58,Rr=sm?10:16,T=20,B=sm?34:38;return {W,Hh,L,Rr,T,B,X:i=>L+(i/c.N)*(W-L-Rr),Y:v=>T+(c.mx-v)/c.sp*(Hh-T-B)}}
+function stCand(g){const c=statCtx,plot=g.W-g.L-g.Rr,band=plot/Math.max(1,c.maxG),P=Math.max(1,c.cand.length),per=band*0.86/P,bw=Math.max(1.2,Math.min(per*0.7,12));return {band,per,bw,P,X:(gi,pi)=>g.L+(gi-.5)*band+(pi-(P-1)/2)*per}}
+const stRb=()=>{const rb={};SCD.forEach(x=>{if(rb[x.rd]===undefined||x.g<rb[x.rd])rb[x.rd]=x.g});return rb};
+const stRn=(x,rd,T,B)=>`<line x1="${x}" x2="${x}" y1="${T}" y2="${B}" style="stroke:var(--gd)" stroke-dasharray="2 4" opacity=".7"/><text x="${x+3}" y="${T+10}" style="fill:var(--gd);font-size:11px">${rd}. kārta</text>`;
+// Grafikā 1 SVG vienība = 1 CSS pikselis arī pēc tuvināšanas, tāpēc teksts nepalielinās un Y ass paliek piesprausta.
+function stSvg(z){const c=statCtx;if(!c)return '';const g=stGeo(z),{W,Hh,L,Rr,T,B,X,Y}=g;
+const rough=c.sp/6,mag=Math.pow(10,Math.floor(Math.log10(Math.max(rough,1e-9)))),norm=rough/mag;
+const f=(norm<=1.5?1:norm<=3?2:norm<=7?5:10)*mag;
+let grid='',yl='';
+for(let v=Math.ceil(c.mn/f)*f,guard=0;v<=c.mx+1e-9&&guard<50;v=+(v+f).toFixed(10),guard++){
+  const yy=Y(v);if(!isFinite(yy))continue;
+  grid+=`<line x1="${L}" x2="${W-Rr}" y1="${yy}" y2="${yy}" style="stroke:var(--bd)"/>`;
+  yl+=`<text x="${L-8}" y="${yy+4}" text-anchor="end" style="fill:var(--mu);font-size:11px">${rn(v)}</text>`}
+const zero=`<line x1="${L}" x2="${W-Rr}" y1="${Y(0)}" y2="${Y(0)}" style="stroke:var(--mu)" stroke-dasharray="4 3"/>`;
+let rl='',vg='',xt='',body='',cap='spēlētāja partijas nr.';
+if(statStyle==='candle'){
+ const {band,bw,X:XC}=stCand(g),plot=W-L-Rr;
+ const step=Math.max(1,Math.ceil(c.maxG/Math.max(2,plot/42)));
+ for(let gi=1;gi<=c.maxG;gi++){if(gi%step===0||gi===c.maxG){const xx=L+(gi-.5)*band;xt+=`<text x="${xx}" y="${Hh-B+16}" text-anchor="middle" style="fill:var(--mu);font-size:11px">${Math.min(gi*c.grp,c.N)}</text>`;if(gi>1&&gi%step===0)vg+=`<line x1="${L+(gi-1)*band}" x2="${L+(gi-1)*band}" y1="${T}" y2="${Hh-B}" style="stroke:var(--bd)" opacity=".35"/>`}}
+ const rb=stRb();
+ Object.keys(rb).map(Number).sort((a,b)=>a-b).forEach(rd=>{const gi=rb[rd];if(gi>1)rl+=stRn(L+(gi-1)*band,rd,T,Hh-B)});
+ c.cand.forEach((arr,pi)=>arr.forEach(x=>{const cx=XC(x.g,pi),up=x.cl>=x.o,col=x.cl===x.o?'#8ea8a6':up?'#26a69a':'#ef5350',yo=Y(x.o),yc=Y(x.cl),yh=Y(x.h),ylv=Y(x.l),top=Math.min(yo,yc),bh=Math.max(1.2,Math.abs(yc-yo));
+  body+=`<g data-k="${x.k}"><line x1="${cx}" x2="${cx}" y1="${Math.min(yh,ylv)}" y2="${Math.max(yh,ylv)}" stroke="${col}" stroke-width="1.2"/><rect class=cb x="${cx-bw/2}" y="${top}" width="${bw}" height="${bh}" rx=".5" fill="${col}"/></g>`}));
+ cap='partijas';
+}else{
+ const rb=stRb();
+ Object.keys(rb).map(Number).sort((a,b)=>a-b).forEach(rd=>{const gi=rb[rd];if(gi>1)rl+=stRn(X(gi-.5),rd,T,Hh-B)});
+ const ex=Math.max(1,Math.ceil(c.N/Math.max(2,(W-L-Rr)/55)));
+ for(let i=0;i<=c.N;i+=ex){const xx=X(i);xt+=`<text x="${xx}" y="${Hh-B+16}" text-anchor="middle" style="fill:var(--mu);font-size:11px">${i}</text>`;
+  if(i>0&&i<c.N)vg+=`<line x1="${xx}" x2="${xx}" y1="${T}" y2="${Hh-B}" style="stroke:var(--bd)" opacity=".35"/>`}
+ const lines=c.ser.map(q=>`<polyline points="${q.pts.map(z=>X(z.x)+','+Y(z.v)).join(' ')}" fill="none" stroke="${q.c}" stroke-width="2.5" stroke-linejoin="round"/>`).join('');
+ const dots=c.ser.map(q=>q.pts.filter(z=>z.di!==undefined).map(z=>`<circle data-d="${z.di}" cx="${X(z.x)}" cy="${Y(z.v)}" r="4" fill="${q.c}" stroke="#0a191e" stroke-width="1.5"/>`).join('')).join('');
+ body=lines+dots;
+}
+return `<svg id=sch viewBox="0 0 ${W} ${Hh}" style="display:block;width:${W}px;max-width:none;height:${Hh}px;pointer-events:none">${grid}${vg}${zero}${rl}${body}<g id=schyl transform="translate(0,0)"><rect x="0" y="0" width="${L}" height="${Hh}" fill="#12292f"/>${yl}</g>${xt}<text x="${(L+W-Rr)/2}" y="${Hh-5}" text-anchor="middle" style="fill:var(--mu);font-size:10.5px">${cap}</text></svg>`}
+function stPin(){const b=$('#schbox');if(!b)return;const g=b.querySelector('#schyl');if(g)g.setAttribute('transform','translate('+b.scrollLeft+',0)')}
+function stSetZoom(z){statZ=Math.min(8,Math.max(0.6,z));const b=$('#schbox');if(b&&statCtx)b.innerHTML=stSvg(statZ);const p=$('#schpct');if(p)p.textContent=Math.round(statZ*100)+'%';stPin()}
+function stResetZoom(){const b=$('#schbox');statZ=1;statScroll=0;if(b&&statCtx)b.innerHTML=stSvg(1);const p=$('#schpct');if(p)p.textContent='100%';if(b)b.scrollLeft=0;stPin()}
+function stZoomTo(z,cx){const b=$('#schbox');if(!b||!statCtx)return;z=Math.min(8,Math.max(0.6,z));if(Math.abs(z-statZ)<1e-3)return;
+const r=b.getBoundingClientRect(),rel=cx-r.left,anchor=(b.scrollLeft+rel)/statZ;
+stSetZoom(z);b.scrollLeft=Math.max(0,Math.min(b.scrollWidth-b.clientWidth,anchor*z-rel));statScroll=b.scrollLeft;stPin()}
+function stZoomAt(f,cx){const b=$('#schbox');if(!b||!statCtx)return;stZoomTo(statZ*f,cx==null?b.getBoundingClientRect().left+b.clientWidth/2:cx)}
+function stStyle(){statStyle=statStyle==='candle'?'line':'candle';const d=$('#sdet');if(d)d.innerHTML='';render()}
+function stTapAt(x,y){const b=$('#schbox');if(!b||!statCtx)return;const r=b.getBoundingClientRect(),g=stGeo(statZ),cx=x-r.left+b.scrollLeft,cy=y-r.top;
+if(statStyle==='candle'){const {bw,X:XC}=stCand(g);let cbest=null,cd=1e9;
+ statCtx.cand.forEach((arr,pi)=>arr.forEach(z=>{const dx=Math.abs(XC(z.g,pi)-cx),a=g.Y(z.h),b2=g.Y(z.l),lo=Math.min(a,b2),hi=Math.max(a,b2),dy=cy<lo?lo-cy:cy>hi?cy-hi:0;if(dx<Math.max(bw/2+12,16)&&dy<40){const d=dx+dy*0.35;if(d<cd){cd=d;cbest=z.k}}}));
+ if(cbest!=null)scdot(cbest);return}
+let best=null,bd=324;
+statCtx.ser.forEach(q=>q.pts.forEach(z=>{if(z.di===undefined)return;const dx=g.X(z.x)-cx,dy=g.Y(z.v)-cy,d=dx*dx+dy*dy;if(d<bd){bd=d;best=z.di}}));
+if(best!=null)sdot(best)}
+// Žesti: divi pirksti tuvina horizontāli, viens pirksts velk grafiku, vertikāli velkot ritinās lapa.
+const stBox=e=>e.target&&e.target.closest?e.target.closest('#schbox'):null;
+const stDist=()=>{const p=[...stPts.values()];return p.length<2?0:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)};
+document.addEventListener('pointerdown',e=>{const b=stBox(e);if(!b||!statCtx||(e.button!==undefined&&e.button!==0))return;
+stPts.set(e.pointerId,{x:e.clientX,y:e.clientY});try{b.setPointerCapture(e.pointerId)}catch(_){}
+if(stPts.size===2){stPinch={z:statZ,d:stDist()};stPan=null;stTap=null}
+else if(stPts.size===1){stPan={x:e.clientX,y:e.clientY,sl:b.scrollLeft,mode:null};stTap={id:e.pointerId,x:e.clientX,y:e.clientY,t:Date.now()}}});
+document.addEventListener('pointermove',e=>{if(!stPts.has(e.pointerId))return;const b=stBox(e);if(!b)return;
+stPts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+if(stPinch&&stPts.size>=2){const ps=[...stPts.values()],d=stDist();if(stPinch.d>4&&d>0)stZoomTo(stPinch.z*d/stPinch.d,(ps[0].x+ps[1].x)/2);return}
+if(stPan&&stPts.size===1){const dx=e.clientX-stPan.x,dy=e.clientY-stPan.y;
+ if(stPan.mode==null){if(Math.abs(dx)+Math.abs(dy)<5)return;stPan.mode=Math.abs(dx)>=Math.abs(dy)?'x':'y'}
+ if(stPan.mode==='x'){b.scrollLeft=stPan.sl-dx;statScroll=b.scrollLeft;stPin()}
+ else{window.scrollBy(0,stPan.y-e.clientY);stPan.y=e.clientY}}});
+document.addEventListener('pointerup',e=>{const b=stBox(e);if(!b)return;
+if(stPts.has(e.pointerId))stPts.delete(e.pointerId);
+if(stPts.size<2)stPinch=null;
+if(stPts.size===1){const p=[...stPts.values()][0];stPan={x:p.x,y:p.y,sl:b.scrollLeft,mode:null};stTap=null}
+else if(stPts.size===0){if(stTap&&stTap.id===e.pointerId&&Date.now()-stTap.t<550&&Math.hypot(e.clientX-stTap.x,e.clientY-stTap.y)<10)stTapAt(e.clientX,e.clientY);stPan=null;stTap=null}});
+document.addEventListener('pointercancel',e=>{stPts.delete(e.pointerId);if(stPts.size<2)stPinch=null;if(!stPts.size){stPan=null;stTap=null}});
+document.addEventListener('wheel',e=>{const b=stBox(e);if(!b||!statCtx||!e.ctrlKey)return;e.preventDefault();stZoomAt(Math.pow(1.0015,-e.deltaY),e.clientX)},{passive:false});
+document.addEventListener('scroll',e=>{const b=e.target;if(b&&b.id==='schbox'){statScroll=b.scrollLeft;stPin()}},true);
 function stS(k){if(['L','Z','M'].includes(k)){if(statSort!==k){statSort=k;statDir='cnt'}else if(statDir==='cnt')statDir='asc';else if(statDir==='asc')statDir='desc';else statDir='cnt'}else{if(statSort!==k){statSort=k;statDir='desc'}else statDir=statDir==='desc'?'asc':'desc'}render()}
 function statsV(){if(!cfg)return hdr('Statistika')+loadCard();
 const pct=a=>a[1]?a[0]/a[1]:0;
 const key=x=>{if(['L','Z','M'].includes(statSort)){if(statDir==='cnt')return x[statSort][1];return pct(x[statSort])}return x[statSort]};
 const rows=calcStats().sort((a,b)=>{const ka=key(a),kb=key(b);return(statDir==='asc'?ka-kb:kb-ka)||b.pts-a.pts});
 const th=(k,l,s)=>{const on=statSort===k;let mark='';if(on){if(['L','Z','M'].includes(k))mark=statDir==='cnt'?' ↓':statDir==='asc'?' %↑':' %↓';else mark=statDir==='asc'?' ↑':' ↓'}return `<th style="cursor:pointer;${on?'color:var(--gd);text-decoration:underline':''}" onclick="stS('${k}')"><span class=fw>${l}</span><span class=ab>${s||l}</span><span class=mk>${mark}</span></th>`};
-return hdr('Statistika')+`<div class=card><table class=stt><colgroup><col style="width:27%"><col style="width:11%"><col style="width:13%"><col style="width:11%"><col style="width:13%"><col style="width:12%"><col style="width:13%"></colgroup><tr class=mu><th>Spēlētājs</th>${th('n','Partijas','Part.')}${th('L','Lielais','Liel.')}${th('Z','Zole','Zole')}${th('M','Mazā zole','Mazā')}${th('G','Galdiņš zaud.','Gald.')}${th('pts','Punkti','Pkt.')}</tr>${rows.map(x=>`<tr data-p="${esc(x.p)}" onclick="stP(this.dataset.p)" style="border-top:1px solid var(--bd);cursor:pointer;${statSel.includes(x.p)?'background:rgba(216,182,92,.16)':''}"><td><b>${statSel.includes(x.p)?`<span style="color:${scol(x.p)}">●</span> `:''}${esc(x.p)}</b></td><td>${x.n}</td><td>${sc2(x.L)}</td><td>${sc2(x.Z)}</td><td>${sc2(x.M)}</td><td>${x.G||'–'}</td><td style="color:${x.pts<0?'var(--neg)':'var(--gd)'};font-weight:700">${fmt(x.pts)}</td></tr>`).join('')}</table></div><small class=mu>Spied uz kolonnas nosaukuma, lai sakārtotu tabulu. Spied uz viena vai vairākiem spēlētājiem, lai zem tabulas redzētu viņu punktu grafiku.</small>${statChart()}`}
+return hdr('Statistika')+`<div class=card><table class=stt><colgroup><col style="width:27%"><col style="width:11%"><col style="width:13%"><col style="width:11%"><col style="width:13%"><col style="width:12%"><col style="width:13%"></colgroup><tr class=mu><th>Spēlētājs</th>${th('n','Partijas','Part.')}${th('L','Lielais','Liel.')}${th('Z','Zole','Zole')}${th('M','Mazā zole','Mazā')}${th('G','Galdiņš zaud.','Gald.')}${th('pts','Punkti','Pkt.')}</tr>${rows.map(x=>`<tr data-p="${esc(x.p)}" onclick="stP(this.dataset.p)" style="border-top:1px solid var(--bd);cursor:pointer;${statSel.includes(x.p)?'background:rgba(216,182,92,.16)':''}"><td><b>${statSel.includes(x.p)?`<span style="color:${scol(x.p)}">●</span> `:''}${esc(x.p)}</b></td><td>${x.n}</td><td>${sc2(x.L)}</td><td>${sc2(x.Z)}</td><td>${sc2(x.M)}</td><td>${x.G||'–'}</td><td style="color:${x.pts<0?'var(--neg)':'var(--gd)'};font-weight:700">${fmt(x.pts)}</td></tr>`).join('')}</table></div><small class=mu>Spied uz kolonnas nosaukuma, lai sakārtotu tabulu. Spied uz viena vai vairākiem spēlētājiem, lai redzētu punktu grafiku.</small>${statChart()}`}
 function statRows(){const pc=a=>a[1]?Math.round(a[0]*100/a[1]):'';return [['Spēlētājs','Partijas','Lielais uzv.','Lielais kopā','Lielais %','Zole uzv.','Zole kopā','Zole %','Mazā zole uzv.','Mazā zole kopā','Mazā zole %','Galdiņš zaudēts','Punkti'],...calcStats().map(x=>[x.p,x.n,x.L[0],x.L[1],pc(x.L),x.Z[0],x.Z[1],pc(x.Z),x.M[0],x.M[1],pc(x.M),x.G,rn(x.pts)])]}
 let tvSel='t',tvMode='a',wasEnd=null,forgot=false;
 function tvs(x){tvSel=x;render()}
