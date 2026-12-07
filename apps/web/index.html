@@ -524,7 +524,7 @@ return `<div class=card><h3>Punktu gaita</h3><div style="display:flex;flex-wrap:
 <div id=schbox ondblclick="stResetZoom()" style="overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;margin-top:6px">${stSvg(statZ)}</div>
 <div style="display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap"><small class=mu style="flex:1;min-width:170px;font-size:12px">${hint}</small><button onclick="stStyle()" title="${cm?'Rādīt līniju':'Rādīt sveces'}" aria-label="${cm?'Rādīt līniju':'Rādīt sveces'}" style="display:inline-flex;align-items:center;justify-content:center;width:36px;min-height:32px;padding:0;margin:0;border-radius:10px;${cm?'border-color:var(--gd);color:var(--gd);background:rgba(216,182,92,.14)':''}">${ic}</button></div><div id=sdet style="margin-top:6px"></div></div>`}
 const stBaseW=()=>Math.round(Math.max(280,Math.min(innerWidth,720)-58));
-function stGeo(z){const c=statCtx,b=stBaseW(),W=Math.round(b*z),Hh=c.Hh,sm=b<430,L=sm?42:58,Rr=sm?10:16,T=20,B=sm?34:38;return {W,Hh,L,Rr,T,B,X:i=>L+(i/c.N)*(W-L-Rr),Y:v=>T+(c.mx-v)/c.sp*(Hh-T-B)}}
+function stGeo(z){const c=statCtx,b=stBaseW(),W=Math.round(b*z),Hh=c.Hh,sm=b<430,L=sm?32:36,Rr=sm?10:16,T=20,B=sm?34:38;return {W,Hh,L,Rr,T,B,X:i=>L+(i/c.N)*(W-L-Rr),Y:v=>T+(c.mx-v)/c.sp*(Hh-T-B)}}
 function stCand(g){const c=statCtx,plot=g.W-g.L-g.Rr,band=plot/Math.max(1,c.maxG),P=Math.max(1,c.cand.length),per=band*0.86/P,bw=Math.max(1.2,Math.min(per*0.7,12));return {band,per,bw,P,X:(gi,pi)=>g.L+(gi-.5)*band+(pi-(P-1)/2)*per}}
 const stRb=()=>{const rb={};SCD.forEach(x=>{if(rb[x.rd]===undefined||x.g<rb[x.rd])rb[x.rd]=x.g});return rb};
 const stRn=(x,rd,T,B)=>`<line x1="${x}" x2="${x}" y1="${T}" y2="${B}" style="stroke:var(--gd)" stroke-dasharray="2 4" opacity=".7"/><text x="${x+3}" y="${T+10}" style="fill:var(--gd);font-size:11px">${rd}. kārta</text>`;
@@ -536,7 +536,7 @@ let grid='',yl='';
 for(let v=Math.ceil(c.mn/f)*f,guard=0;v<=c.mx+1e-9&&guard<50;v=+(v+f).toFixed(10),guard++){
   const yy=Y(v);if(!isFinite(yy))continue;
   grid+=`<line x1="${L}" x2="${W-Rr}" y1="${yy}" y2="${yy}" style="stroke:var(--bd)"/>`;
-  yl+=`<text x="${L-8}" y="${yy+4}" text-anchor="end" style="fill:var(--mu);font-size:11px">${rn(v)}</text>`}
+  yl+=`<text x="${L-6}" y="${yy+4}" text-anchor="end" style="fill:var(--mu);font-size:11px">${rn(v)}</text>`}
 const zero=`<line x1="${L}" x2="${W-Rr}" y1="${Y(0)}" y2="${Y(0)}" style="stroke:var(--mu)" stroke-dasharray="4 3"/>`;
 let rl='',vg='',xt='',body='',cap='spēlētāja partijas nr.';
 if(statStyle==='candle'){
