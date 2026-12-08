@@ -85,7 +85,8 @@ input,textarea,select{border-radius:12px;background:#0b1f25}input:focus,textarea
 .bar .back:active{transform:scale(.94)}
 .bar .bar-act{min-height:38px;padding:6px 10px;margin:0;font-size:12.5px;line-height:1.15;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;flex:none}
 .bar-act .short{display:none}
-@media(max-width:520px){.bar-act .full{display:none}.bar-act .short{display:inline}.bar b{font-size:17px}.bar .rnd{display:none}.bar.barwrap{flex-wrap:wrap}.bar.barwrap b{flex:1 1 6em;min-width:6em;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}}
+.baracts{display:contents}
+@media(max-width:520px){.bar-act .full{display:none}.bar-act .short{display:inline}.bar b{font-size:17px}.bar .rnd{display:none}.bar.barwrap{flex-wrap:wrap}.bar.barwrap b{flex:1 1 auto;min-width:0;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;font-size:20px}.bar.barwrap .baracts{display:flex;flex:1 0 100%;flex-wrap:wrap;align-items:center;gap:8px}.bar.barwrap .baracts button{margin:0}}
 button.newtbl{border:1.5px dashed var(--gd);background:rgba(216,182,92,.08);color:var(--gd);font-weight:700}
 button.newtbl:active{background:rgba(216,182,92,.16)}
 .win{color:#5fd39a}.lose{color:var(--neg)}button.on .win,button.on .lose{color:inherit}
@@ -687,7 +688,7 @@ if(tbl==null||!cfg.tables[tbl])return hdr('Izvēlies savu galdu')+cfg.tables.map
 const T=cfg.tables[tbl],rs=hands(tbl).sort((a,b)=>a.t-b.t),dn=cfg.tables.filter((_,i)=>done(i)).length;
 initH(T.players,rs);
 if(!rs.length&&!T.dl&&!ls.get(sbKey(),0)&&!drawnDl[sbKey()]&&!drawing&&T.players.length){const k=sbKey();if(!drawSched[k]){drawSched[k]=1;setTimeout(()=>{if(view==='table'&&tbl!=null&&!(cfg.tables[tbl]&&cfg.tables[tbl].dl)&&!drawnDl[k]&&!drawing&&!ordEd)drawDl()},120)}}
-return `<div class="bar barwrap"><button class=back onclick="navBack('tmenu')" aria-label="Atpakaļ">←</button><b>${esc(T.n)}<span class=rnd> · ${cfg.round}. kārta</span></b>${ordBtn()}<button class=bar-act onclick="pick(null)">⇄ <span class=full>Mainīt galdu</span><span class=short>Galds</span></button></div>
+return `<div class="bar barwrap"><button class=back onclick="navBack('tmenu')" aria-label="Atpakaļ">←</button><b>${esc(T.n)}<span class=rnd> · ${cfg.round}. kārta</span></b><div class=baracts>${ordBtn()}<button class=bar-act onclick="pick(null)">⇄ <span class=full>Mainīt galdu</span><span class=short>Galds</span></button></div></div>
 ${startBanner(T,rs)}${bnr()}${board(T.players,rs,'ordT')}${tform(T,rs)}${hist(rs,'undoT()')}`}
 const endAt=()=>{const s=tmS();return s.run?s.at+s.left:Infinity};
 function bnr(){const dn=cfg.tables.filter((_,i)=>done(i)).length;
