@@ -31,7 +31,7 @@ input,textarea,select{width:100%;border:1.5px solid var(--bd);border-radius:10px
 .g1 .r{font-size:1.3em}
 .sb .hd{display:block;font-size:18px;font-weight:400;line-height:1;padding:4px 0 6px;touch-action:none;cursor:grab;user-select:none;color:var(--mu)}
 .up{color:#2fb36b;font-size:.6em}.dn{color:var(--neg);font-size:.6em}
-.tv{padding:12px}.tv .row{margin:0;font-size:inherit;padding:0 12px;gap:10px;min-width:0}.tv .row .r{width:1.8em}.tv .row .sm{width:3em}.tv .p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.tv .g2{min-width:0}.tv .g2>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tv .g2>span:last-child{flex:none}
+.tv{padding:12px}.tv .row{margin:0;font-size:inherit;padding:0 12px;gap:10px;min-width:0}.tv .row .r{width:1.8em}.tv .row .sm{width:3em;text-align:right}.tv .p{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.tv .tn{flex:none;margin-right:auto;white-space:nowrap;font-size:.5em;line-height:1.5;color:var(--mu);border:1px solid var(--bd);border-radius:999px;padding:.05em .65em;background:rgba(255,255,255,.03)}.tv .g2{min-width:0}.tv .g2>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tv .g2>span:last-child{flex:none}
 .ord{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--bd);border-radius:10px;margin:6px 0;background:var(--bg)}
 .hd{font-size:22px;touch-action:none;cursor:grab;padding:0 8px;user-select:none}
 h1{color:var(--gd)}summary{color:var(--gd);cursor:pointer}
@@ -115,6 +115,11 @@ button.newtbl:active{background:rgba(216,182,92,.16)}
 .pstep-v{flex:0 1 auto;max-width:46%;text-align:right;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--gd)}
 .pstep-a{color:var(--mu);flex:none;width:1em;text-align:center}
 .pstep-b{padding:0 14px 12px}.pstep-b button{margin-top:6px}
+/* Result buttons: on wide screens two columns — green options left, red options right (keeps the phone order) */
+@media(min-width:521px){
+ .res-grid{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+ .res-grid button{margin:0}
+}
 @media(max-width:520px){
  .pstep-h{display:grid;grid-template-columns:24px minmax(0,1fr) 1em;grid-template-areas:"n t a" "n v a";column-gap:10px;row-gap:2px}
  .pstep-n{grid-area:n}.pstep-t{grid-area:t;min-width:0}.pstep-a{grid-area:a}
@@ -642,7 +647,7 @@ const rk=(P,S,p)=>1+L.filter(x=>cl(P[x.p])>cl(P[p])||(cl(P[x.p])===cl(P[p])&&cl(
 tb.players.forEach(p=>{const a=rk(pl,ps,p),b=rk(St.lp,St.sm,p);res[p]=a>b?1:a<b?-1:0})});
 return res}
 function tvV(){if(!cfg||!cfg.tables||!cfg.players)return hdr('Pilnā tabula')+loadCard();
-const rd=tvSel==='t'?null:+tvSel,St=stand(),tb0=rd?tablesOf(rd):[],tabs=(rd&&tb0.length?tb0:cfg.tables)||[],avail=Math.max(200,innerHeight-200);
+const rd=tvSel==='t'?null:+tvSel,St=stand(),tb0=rd?tablesOf(rd):[],tabs=(rd&&tb0.length?tb0:cfg.tables)||[],avail=Math.max(200,innerHeight-200),cap=Math.max(20,Math.min(48,innerHeight/18));
 const outSet=new Set((!cfg.showOut&&(cfg.out||[]))||[]);
 const L=[];tabs.forEach((tb,i)=>tb.players.forEach(p=>{if(!outSet.has(p))L.push({p,i,lp:rd?(St.per[rd][p]||0):St.lp[p],sm:rd?(St.psm[rd][p]||0):St.sm[p]})}));
 if(!rd)cfg.players.forEach(p=>{if(!outSet.has(p)&&!L.some(x=>x.p===p))L.push({p,i:-1,lp:St.lp[p],sm:St.sm[p]})});
@@ -652,12 +657,12 @@ const chips=['t',...Array.from({length:cfg.round},(_,k)=>k+1)].map(x=>bt(String(
 const arw=a=>a===1?'<span class=up>▲</span>':a===-1?'<span class=dn>▼</span>':'';
 let body;
 if(tvMode==='a'){
-const n=L.length,maxCols=Math.max(1,Math.floor((innerWidth-24)/380)),cols=Math.min(4,maxCols,Math.max(1,Math.ceil(Math.max(n,1)/12))),R=Math.max(1,Math.ceil(n/cols)),fs=Math.max(11,Math.min(avail/R*.46,innerWidth/cols*.06));
-body=`<div data-tvbody data-tvmode="a" style="flex:1;min-height:0;width:100%;max-width:${cols*760}px;margin:0 auto;display:grid;grid-auto-flow:column;grid-template-rows:repeat(${R},minmax(0,1fr));grid-template-columns:repeat(${cols},minmax(0,1fr));gap:6px 14px;font-size:${fs}px">${L.map(x=>`<div class="row ${rk(x)<=3?'g1 r'+rk(x):''} ${x.i<0?'out':''}"><span class=r>${rk(x)}.</span><span class=ar>${arw(ar[x.p])}</span><span class=p>${esc(x.p)} <small class=mu>${x.i<0?'izslēgts':esc(tabs[x.i].n)}</small></span><span class=s>${rn(x.lp)}</span><small class="sm ${x.sm<0?'n':''}">${fmt(x.sm)}</small></div>`).join('')}</div>`
+const n=L.length,maxCols=Math.max(1,Math.floor((innerWidth-24)/380)),cols=Math.min(4,maxCols,Math.max(1,Math.ceil(Math.max(n,1)/12))),R=Math.max(1,Math.ceil(n/cols)),fs=Math.max(11,Math.min(avail/R*.46,innerWidth/cols*.06,cap));
+body=`<div data-tvbody data-tvmode="a" data-fsmax="${cap}" style="flex:1;min-height:0;width:100%;max-width:${cols*640}px;margin:0 auto;display:grid;grid-auto-flow:column;grid-template-rows:repeat(${R},auto);align-content:center;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:10px 14px;font-size:${fs}px">${L.map(x=>`<div class="row ${rk(x)<=3?'g1 r'+rk(x):''} ${x.i<0?'out':''}"><span class=r>${rk(x)}.</span><span class=ar>${arw(ar[x.p])}</span><span class=p>${esc(x.p)}</span><span class=tn>${x.i<0?'izslēgts':esc(tabs[x.i].n)}</span><span class=s>${rn(x.lp)}</span><small class="sm ${x.sm<0?'n':''}">${fmt(x.sm)}</small></div>`).join('')}</div>`
 }else{
 const G=tabs.map((tb,i)=>({n:tb.n,i,pl:L.filter(x=>x.i===i)}));const out=L.filter(x=>x.i<0);if(out.length)G.push({n:'Izslēgti',i:-1,pl:out});
-const gn=G.length||1,side=Math.round(Math.sqrt(gn)),maxCols=Math.max(1,Math.floor((innerWidth-24)/240)),gc=Math.min(maxCols,side*side===gn?side:Math.min(gn,Math.max(1,Math.round(Math.sqrt(gn*innerWidth/avail))))),gr=Math.ceil(gn/gc),mx=Math.max(1,...G.map(g=>g.pl.length))+1,fs=Math.max(11,Math.min(avail/gr/(mx*1.8),innerWidth/gc*.06));
-body=`<div data-tvbody data-tvmode="g" style="flex:1;min-height:0;width:100%;max-width:${gc*820}px;margin:0 auto;display:grid;grid-template-columns:repeat(${gc},minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:10px;font-size:${fs}px">${G.map(g=>`<div class=card style="margin:0;padding:6px 14px;overflow:hidden"><b style="color:var(--gd)">${esc(g.n)}${g.i>=0&&!rd?' <small class=mu>'+prog(g.i)+'</small>':''}</b>${g.pl.map(x=>`<div class=g2><span><span class=ar>${arw(ar[x.p])}</span>${rk(x)}. ${esc(x.p)}</span><span><b style="color:var(--gd)">${rn(x.lp)}</b> <small class="${x.sm<0?'n':'mu'}">${fmt(x.sm)}</small></span></div>`).join('')}</div>`).join('')}</div>`}
+const gn=G.length||1,side=Math.round(Math.sqrt(gn)),maxCols=Math.max(1,Math.floor((innerWidth-24)/240)),gc=Math.min(maxCols,side*side===gn?side:Math.min(gn,Math.max(1,Math.round(Math.sqrt(gn*innerWidth/avail))))),gr=Math.ceil(gn/gc),mx=Math.max(1,...G.map(g=>g.pl.length))+1,fs=Math.max(11,Math.min(avail/gr/(mx*1.8),innerWidth/gc*.06,cap));
+body=`<div data-tvbody data-tvmode="g" data-fsmax="${cap}" style="flex:1;min-height:0;width:100%;max-width:${gc*700}px;margin:0 auto;display:grid;grid-template-columns:repeat(${gc},minmax(0,1fr));grid-auto-rows:auto;align-content:center;gap:10px;font-size:${fs}px">${G.map(g=>`<div class=card style="margin:0;padding:6px 14px;overflow:hidden"><b style="color:var(--gd)">${esc(g.n)}${g.i>=0&&!rd?' <small class=mu>'+prog(g.i)+'</small>':''}</b>${g.pl.map(x=>`<div class=g2><span><span class=ar>${arw(ar[x.p])}</span>${rk(x)}. ${esc(x.p)}</span><span><b style="color:var(--gd)">${rn(x.lp)}</b> <small class="${x.sm<0?'n':'mu'}">${fmt(x.sm)}</small></span></div>`).join('')}</div>`).join('')}</div>`}
 return `<div class=tv style="height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column"><div class=bar><button class=back onclick="navBack('${view==='histtv'?'histmenu':'tmenu'}')" aria-label="Atpakaļ">←</button><b style="font-size:clamp(22px,3vw,44px);text-align:center">🃏 ${esc(cfg.name)}</b>${(cfg.limit.k==='t'||cfg.limit.k==='ht')?`<span class=chip style="display:inline-flex;align-items:center;gap:8px;${isH()?'cursor:pointer;':''}" ${isH()?'onclick="tmOpen()" title="Labot laiku"':''}>${pie(30)}<span class=tm></span>${tmS().run?'':'<span style="font-size:.8em">'+(tmS().go?'⏸':'▶')+'</span>'}</span>`:''}<button onclick="tfs()">⛶</button></div>
 <div style="margin:6px 0;text-align:center">${chips}</div>${body}
 ${tmOpenF&&isH()&&(cfg.limit.k==='t'||cfg.limit.k==='ht')?`<div style="position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:50;padding:14px" onclick="if(event.target===this)tmClose()"><div class=card style="margin:0;min-width:min(92vw,440px);font-size:16px"><h3>Kārtas laiks</h3>${tmCtl()}<button onclick="tmClose()" style="margin-top:8px">Aizvērt</button></div></div>`:''}
@@ -670,7 +675,8 @@ function fitTv(){const root=$('#app .tv');if(!root)return;const body=root.queryS
   if(mode==='g'){if(body.scrollHeight>body.clientHeight+1)return false;return rows.every(c=>c.scrollHeight<=c.clientHeight+1)&&names.every(s=>s.scrollWidth<=s.clientWidth)}
   if(body.scrollHeight>body.clientHeight+1)return false;
   return rows.every(r=>{const p=r.querySelector('.p');if(!p)return true;range.selectNodeContents(p);return range.getBoundingClientRect().width<=p.clientWidth+1})};
- let lo=7,hi=Math.max(96,start),best=lo;
+ const fsMax=parseFloat(body.dataset.fsmax)||96;
+ let lo=7,hi=Math.max(lo+1,Math.min(fsMax,Math.max(96,start))),best=lo;
  for(let i=0;i<10;i++){const mid=(lo+hi)/2;body.style.fontSize=mid+'px';if(fits()){best=mid;lo=mid}else hi=mid}
  body.style.fontSize=best+'px'}
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(view==='tv'||view==='histtv'){try{fitTv()}catch(e){}}});
@@ -834,7 +840,8 @@ function hand(pl,sv,rs){saver=sv;initH(pl,rs);
  const gameStep=step('game',nm?2:1,esc('Spēle'),sumGame,Object.keys(GM()).map((g,i)=>B(H.g===g,'g',i,gl(g))).join(''));
  const resOpt=(o,i)=>{const l=o[0]+' ('+fmt(o[1]*R().opp*(pl.length-1))+' / '+fmt(-o[1]*R().opp)+')';return `<button class="${H.o===i?'on':''}" onclick="hs('o',${i})">${toneLbl(l)}</button>`};
  const resTitle=H.g==='Custom'?'Punkti katram spēlētājam':H.g==='Pule'?'Rezultāts':'Rezultāts (spēlētājs / katrs pārējais)';
- const resBody=H.g==='Custom'?`<div class=lbl>Punkti katram spēlētājam</div>${pl.map(p=>`<div class=bar><span style="flex:1">${esc(p)}</span><input style="width:110px" type=number step=any inputmode=decimal value="${H.c[p]??''}" oninput="H.c[${JSON.stringify(p).replace(/"/g,'&quot;')}]=this.value;upd()"></div>`).join('')}`:H.g==='Pule'?'<div class=mu>Visi nopasē — katram −1 punkts.</div>':H.g?GM()[H.g].map(resOpt).join(''):'<div class=mu>Vispirms izvēlies spēli.</div>';
+ const resOpts=H.g?GM()[H.g]:[];
+ const resBody=H.g==='Custom'?`<div class=lbl>Punkti katram spēlētājam</div>${pl.map(p=>`<div class=bar><span style="flex:1">${esc(p)}</span><input style="width:110px" type=number step=any inputmode=decimal value="${H.c[p]??''}" oninput="H.c[${JSON.stringify(p).replace(/"/g,'&quot;')}]=this.value;upd()"></div>`).join('')}`:H.g==='Pule'?'<div class=mu>Visi nopasē — katram −1 punkts.</div>':H.g?`<div class=res-grid style="grid-template-rows:repeat(${Math.max(1,Math.ceil(resOpts.length/2))},auto)">${resOpts.map(resOpt).join('')}</div>`:'<div class=mu>Vispirms izvēlies spēli.</div>';
  const resStep=step('result',nm?3:2,esc(resTitle),sumRes,resBody);
  const stAll=nm?[['main',mainStep],['game',gameStep],['result',resStep]]:[['game',gameStep],['result',resStep]];
  const stepHtml=stAll.filter(s=>s[0]===op).concat(stAll.filter(s=>s[0]!==op)).map(s=>s[1]).join('');
