@@ -29,4 +29,4 @@ SSE `data` types: `full` (`cfg`, `rounds`), `cfg`, `add`, `upd`, `del`, `gone`.
 
 Archived snapshots keep the tournament's join and host tokens, so devices that were already joined keep working after a restore. Those tokens are stripped from `GET /api/archive/:id`.
 
-Join and admin: 8 failures per IP per 10 minutes, then HTTP 429. Admin password compare uses `timingSafeEqual` on hashes.
+Join and admin: 8 wrong passwords in a row per IP per 10 minutes, then HTTP 429 for further wrong attempts. The password itself is always checked first, so the correct password gets in even after other people's typos. A correct password resets the join counter. Admin password compare uses `timingSafeEqual` on hashes.

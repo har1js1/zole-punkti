@@ -79,7 +79,7 @@ Hosts that only run `node` can use `node apps/server/server.js` (same process).
 | `UPSTASH_REDIS_REST_TOKEN` | Optional Redis token |
 | `REDIS_SAVE_MS` | Minimum gap between Redis writes (default 15000) |
 
-Disk writes are debounced (~1.5s) and atomic. Redis writes are gzip payloads under the key `zole2`. Join and admin attempts are rate-limited (8 failures / 10 minutes per IP).
+Every change is written to disk at once (temp file, fsync, rename; a failed write is retried every 2 s and logged). Everything the server prints is also appended to `<DATA_FILE>.log`. Redis writes are gzip payloads under the key `zole2`. Join and admin attempts are rate-limited (8 wrong passwords in a row per IP per 10 minutes; the password itself is always checked first, so a correct password is never locked out). A hand POST carries a content-derived `nonce`; a repeat returns the stored hand instead of adding another. API responses are `no-store`; the page has an ETag and answers 304. An unexpected error is logged and the server keeps running.
 
 ## When stuck
 

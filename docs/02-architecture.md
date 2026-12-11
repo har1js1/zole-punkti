@@ -33,11 +33,14 @@ Standings and the Excel file are computed in the page from `cfg` and `rounds`. T
 
 ## Persistence
 
-- Disk: about 1.5 seconds after a change, write temp file, then rename.
-- Redis: at most once per `REDIS_SAVE_MS` (15 seconds), body prefixed with `gz:`.
+- Disk: at once on every change (the file is small): write `<DATA_FILE>.tmp`, fsync, then rename. A hand the server has confirmed is on disk even if the process is killed or the power goes out. A failed write is retried every 2 seconds and logged.
+- Redis: at most once per `REDIS_SAVE_MS` (3 seconds by default), body prefixed with `gz:`.
 - Create, archive, delete, restore, and `cfg` changes reach Redis in about 1.5 seconds.
 - A failed Redis write is retried every 5 minutes until the copies match.
 - On boot the newer copy wins, compared by the `_saved` stamp; the other local file stays as `<DATA_FILE>.previous`.
+- A data file that cannot be parsed is kept as `<DATA_FILE>.corrupt-<time>`; the server then starts from `<DATA_FILE>.previous` if it exists, otherwise empty.
 - Upstash is optional: if it is slow or unreachable, the server starts from disk (4 second timeout).
-- Shutdown flushes disk, then Redis.
+- Shutdown (Ctrl+C, a closed console window on Windows, `SIGTERM`) flushes disk, then Redis.
+- An uncaught exception or unhandled rejection is logged, the state is flushed, and the process keeps running.
+- Everything the server prints is appended to `<DATA_FILE>.log`.
 - Tournaments older than 10 days are archived on save.
