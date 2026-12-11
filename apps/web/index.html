@@ -217,15 +217,18 @@ setInterval(()=>{if(!document.hidden&&cur&&myT[cur]&&lastMsgAt&&Date.now()-lastM
 function loadList(){fetch('/api/list').then(r=>{if(!r.ok||!/json/.test(r.headers.get('content-type')||''))throw 0;return r.json()}).then(l=>{SRV=true;list=l;if(view==='home'&&!jsel)render()}).catch(()=>{if(SRV){SRV=false;if(view==='home')render()}})}
 function enterT(t,rep){cur=t;tErr='';tbl=ls.get('tbl_'+t,null);openT();go('tmenu',rep?'replace':undefined)}
 // ---- sadaļu vēsture: katrai sadaļai sava saite (#t/<id>/<sadaļa>), strādā pārlūka "atpakaļ" ----
-let navDepth=0;
+// Dziļums tiek glabāts history.state, jo pārlūks to saglabā arī pēc lapas pārlādes. Ja esam pirmajā
+// ierakstā (dziļums 0), "atpakaļ" aizstāj pašreizējo ierakstu ar vecāku sadaļu, nevis atver jaunu —
+// citādi pēc pārlādes vai telefona pamošanās veidojas cilpa starp divām sadaļām.
+function navD(){const s=history.state;return s&&s.d>0?s.d:0}
 const V_T=['tmenu','table','tv','host','stats'],V_A=['histmenu','histv','histtv','histstats'];
 function routeURL(v){if(V_T.includes(v))return '#t/'+encodeURIComponent(cur||'')+'/'+v;if(V_A.includes(v))return '#a/'+encodeURIComponent((archView&&archView.id)||'')+'/'+v;return '#'+v}
-function navBack(p){if(navDepth>0){history.back();return}go(p)}
+function navBack(p){if(navD()>0){history.back();return}go(p,'replace')}
 function go(v,nav){if(!['tmenu','table','tv','host','stats','hist','histv','histmenu','histtv','histstats'].includes(v)){closeT();cur=null;cfg=null;rounds=[]}if(v!=='admin')adm={};view=v;if(v!=='tcreate')impT=null;if(v!=='solo'){shareTxt=null;soloImpOpen=false}H=null;pendDl=null;tmOpenF=false;tmv=null;ordEd=false;dlPick=false;if(v==='table'&&cfg&&tbl!=null&&typeof done==='function'&&done(tbl)){tbl=null;ls.set('tbl_'+cur,null)}if(v==='home'){jsel=null;loadList()}if(v==='hist'){archList=null;loadArch();if(!cur){cfg=null;rounds=[]}}if(cur&&myT[cur]&&!cfg&&['tmenu','table','tv','host','stats'].includes(v))loadT();
- if(nav!==false){try{const st={v,cur,tbl,arch:archView&&archView.id};if(nav==='replace')history.replaceState(st,'',routeURL(v));else{history.pushState(st,'',routeURL(v));navDepth++}}catch(e){}}
+ if(nav!==false){try{const st={v,cur,tbl,arch:archView&&archView.id,d:navD()},s=history.state,same=!!(s&&s.v===v&&s.cur===cur&&s.tbl===tbl&&s.arch===st.arch);if(nav==='replace'||same)history.replaceState(st,'',routeURL(v));else{st.d=navD()+1;history.pushState(st,'',routeURL(v))}}catch(e){}}
  render();scrollTo(0,0)}
 function archRoute(id,v){view='hist';render();fetch('/api/archive/'+id).then(r=>r.ok?r.json():Promise.reject()).then(a=>{archView=a;cfg=a.cfg||null;rounds=a.rounds||[];if(cfg&&!cfg.tid&&a.tid)cfg={...cfg,tid:a.tid};go(v,'replace')}).catch(()=>go('hist','replace'))}
-addEventListener('popstate',e=>{const s=e.state||{},v=s.v||'home';navDepth=Math.max(0,navDepth-1);
+addEventListener('popstate',e=>{const s=e.state||{},v=s.v||'home';
  if(V_T.includes(v)){if(!s.cur||!myT[s.cur])return go('home','replace');if(cur!==s.cur){cur=s.cur;cfg=null;rounds=[];openT()}if(s.tbl!=null)tbl=s.tbl;return go(v,false)}
  if(V_A.includes(v)){if(!s.arch)return go('hist',false);if(archView&&archView.id===s.arch)return go(v,false);return archRoute(s.arch,v)}
  go(v,false)});
