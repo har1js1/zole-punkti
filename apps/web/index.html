@@ -688,7 +688,7 @@ if(tbl==null||!cfg.tables[tbl])return hdr('Izvēlies savu galdu')+cfg.tables.map
 const T=cfg.tables[tbl],rs=hands(tbl).sort((a,b)=>a.t-b.t),dn=cfg.tables.filter((_,i)=>done(i)).length;
 initH(T.players,rs);
 if(!rs.length&&!T.dl&&!ls.get(sbKey(),0)&&!drawnDl[sbKey()]&&!drawing&&T.players.length){const k=sbKey();if(!drawSched[k]){drawSched[k]=1;setTimeout(()=>{if(view==='table'&&tbl!=null&&!(cfg.tables[tbl]&&cfg.tables[tbl].dl)&&!drawnDl[k]&&!drawing&&!ordEd)drawDl()},120)}}
-return `<div class="bar barwrap"><button class=back onclick="navBack('tmenu')" aria-label="Atpakaļ">←</button><b>${esc(T.n)}<span class=rnd> · ${cfg.round}. kārta</span></b><div class=baracts><button class=bar-act onclick="pick(null)">⇄ Mainīt galdu</button>${ordBtn()}</div></div>
+return `<div class="bar barwrap"><button class=back onclick="pick(null)" aria-label="Atpakaļ">←</button><b>${esc(T.n)}<span class=rnd> · ${cfg.round}. kārta</span></b><div class=baracts><button class=bar-act onclick="pick(null)">⇄ Mainīt galdu</button>${ordBtn()}</div></div>
 ${startBanner(T,rs)}${bnr()}${board(T.players,rs,'ordT')}${tform(T,rs)}${hist(rs,'undoT()')}`}
 const endAt=()=>{const s=tmS();return s.run?s.at+s.left:Infinity};
 function bnr(){const dn=cfg.tables.filter((_,i)=>done(i)).length;
