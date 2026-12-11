@@ -78,10 +78,7 @@ const server=http.createServer((q,r)=>{
     const b=body?JSON.parse(body):{},tk=q.headers['x-token'],hk=q.headers['x-host'];
     if(u.startsWith('/api/archive/')&&q.method==='DELETE'){
       const id=u.slice(13),a=(st.arch||[]).find(x=>x.id===id);if(!a)return json(r,404);
-      let ok=false;
-      if(ADMIN&&b.password&&safeEq(b.password,ADMIN))ok=true;
-      if(a.hpw&&b.password&&sha(a.tid+':h:'+b.password)===a.hpw)ok=true;
-      if(!ok)return json(r,403);
+      if(!ADMIN||!b.password||!safeEq(b.password,ADMIN))return json(r,403);
       st.arch=st.arch.filter(x=>x.id!==id);save(1);return json(r,200)}
     if(q.method==='POST'&&/^\/api\/archive\/[0-9a-f]+\/claim$/.test(u)){
       const id=u.split('/')[3],a=(st.arch||[]).find(x=>x.id===id);if(!a)return json(r,404);
@@ -114,7 +111,7 @@ const server=http.createServer((q,r)=>{
       if(f.n>=8)return json(r,429);
       if(!safeEq(String(b.password||''),ADMIN)){f.n++;return json(r,403)}
       if(b.tid){const t=st.ts[b.tid];if(!t)return json(r,404);return json(r,200,{token:t.tok,host:t.hk,name:t.cfg.name})}
-      return json(r,200,{list:Object.entries(st.ts).map(([tid,t])=>({tid,name:t.cfg.name,players:t.cfg.players.length,round:t.cfg.round,hands:t.rounds.length,created:t.created}))});
+      return json(r,200,{list:Object.entries(st.ts).map(([tid,t])=>({tid,name:t.cfg.name,players:t.cfg.players.length,round:t.cfg.round,hands:t.rounds.length,created:t.created})),arch:(st.arch||[]).map(a=>({id:a.id,name:a.name,savedAt:a.savedAt,players:(a.cfg&&a.cfg.players)||[],rounds:a.rounds?a.rounds.length:0}))});
     }
     if(u==='/api/join'&&q.method==='POST'){
       const t=st.ts[b.tid];if(!t)return json(r,404);

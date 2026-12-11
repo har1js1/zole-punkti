@@ -265,7 +265,7 @@ function copyInfo(t){const done=()=>{try{alert('Nokopēts: '+t)}catch(e){}};
 if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done).catch(()=>{try{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();done()}catch(e){alert(t)}});
 else{try{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();done()}catch(e){alert(t)}}}
 function loadArch(){fetch('/api/archive').then(r=>r.json()).then(l=>{archList=l||[];render()}).catch(()=>{archList=[];render()})}
-function histListV(){return hdr('Turnīru vēsture')+(archList===null?'<div class=card>Ielādē…</div>':(archList.length?archList.map(a=>`<button class=big onclick="openArch('${a.id}')"><b>${esc(a.name)}</b><br><small>${a.players.length} spēlētāji · ${a.rounds} partijas · ${fmtT(a.savedAt)}</small></button>`).join(''):'<div class="card mu">Vēl nav saglabātu turnīru. Rīkotāja panelī spied „Beigt turnīru un saglabāt”.</div>'))}
+function histListV(){return hdr('Turnīru vēsture')+(archList===null?'<div class=card>Ielādē…</div>':(archList.length?archList.map(a=>`<button class=big onclick="openArch('${a.id}')"><b>${esc(a.name)}</b><br><small>${a.players.length} spēlētāji · ${a.rounds} partijas · ${fmtT(a.savedAt)}</small></button>`).join(''):'<div class="card mu">Vēl nav saglabātu turnīru. Rīkotāja panelī spied „Beigt turnīru”.</div>'))}
 function openArch(id){fetch('/api/archive/'+id).then(r=>r.ok?r.json():Promise.reject()).then(a=>{archView=a;go('histmenu')}).catch(()=>alert('Neizdevās ielādēt'))}
 function openArchView(v){if(!archView)return;cfg=archView.cfg||null;rounds=archView.rounds||[];if(cfg&&!cfg.tid&&archView.tid)cfg={...cfg,tid:archView.tid};go(v)}
 function histMenuV(){if(!archView)return hdr('Turnīrs')+'<div class=card>Nav datu</div>';
@@ -273,8 +273,7 @@ const a=archView,rs=a.rounds||[],pl=(a.cfg&&a.cfg.players)||a.players||[],host=i
 return hdr(a.name||'Turnīrs')+`<p class=mu style="margin:8px 0">Saglabāts ${fmtT(a.savedAt)} · ${pl.length} spēlētāji · ${rs.length} partijas</p>
 <button class=big onclick="openArchView('histtv')">Pilnā tabula<br><small>Visu spēlētāju rezultāti</small></button>
 <button class=big onclick="openArchView('histstats')">Statistika<br><small>Cik reižu izspēlēta zole, mazā zole u.c.</small></button>
-${host?`<button class=pri style="width:100%;margin-top:14px" onclick="restoreArch('${a.id}')">Atjaunot kā aktīvu turnīru</button>
-<button class=danger style="width:100%" onclick="delArch('${a.id}')">Dzēst no vēstures</button>`:
+${host?`<button class=pri style="width:100%;margin-top:14px" onclick="restoreArch('${a.id}')">Atjaunot kā aktīvu turnīru</button>`:
 `<button style="width:100%;margin-top:14px" onclick="claimArchHost('${a.id}')">Rīkotāja darbības…</button>`}`}
 function histViewV(){if(!archView)return hdr('Turnīrs')+'<div class=card>Nav datu</div>';
 const a=archView,cfgA=a.cfg||{},rs=a.rounds||[];
@@ -287,11 +286,7 @@ const rows=St.names.map((p,i)=>`<tr style="border-top:1px solid var(--bd)"><td s
 return `<div class=bar><button class=back onclick="navBack('hist')" aria-label="Atpakaļ">←</button><b>${esc(a.name)}</b></div>
 <div class=card><p class=mu>Saglabāts ${fmtT(a.savedAt)} · ${rs.length} partijas · ${(cfgA.players||[]).length} spēlētāji</p>
 <table style="width:100%;border-collapse:collapse;text-align:center"><tr class=mu><th style="text-align:left">Spēlētājs</th><th>Mazie punkti</th></tr>${rows||'<tr><td colspan=2 class=mu>Nav datu</td></tr>'}</table>
-<button class=danger style="margin-top:12px" onclick="delArch('${a.id}')">Dzēst no vēstures</button>
-<small class=mu>Dzēšanai nepieciešama rīkotāja parole (tā, kas tika iestatīta, veidojot turnīru).</small></div>`}
-function delArch(id){if(!confirm('Dzēst turnīru no vēstures neatgriezeniski?'))return;
-const isAdm=adm&&adm.pw;const pw=isAdm?adm.pw:prompt('Rīkotāja parole:');if(!pw)return;
-fetch('/api/archive/'+id,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})}).then(r=>{if(!r.ok)return Promise.reject();const ah=ls.get('archHost',{})||{};delete ah[id];ls.set('archHost',ah);archView=null;go('hist','replace');loadArch()}).catch(()=>alert('Neizdevās dzēst (nepareiza parole?)'))}
+<small class=mu>Turnīrus no vēstures var dzēst tikai administrators.</small></div>`}
 function restoreArch(id){if(!confirm('Atjaunot turnīru kā aktīvu? Tas atkal parādīsies turnīru sarakstā.'))return;
 const isAdm=adm&&adm.pw;const pw=isAdm?adm.pw:prompt('Rīkotāja parole:');if(!pw)return;
 fetch('/api/archive/'+id+'/restore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})}).then(r=>r.ok?r.json():Promise.reject()).then(d=>{const ah=ls.get('archHost',{})||{};delete ah[id];ls.set('archHost',ah);myT[d.tid]={token:d.token,host:d.host,name:d.name};ls.set('myT',myT);archView=null;enterT(d.tid)}).catch(()=>alert('Neizdevās atjaunot (nepareiza parole vai turnīrs ar šo ID jau aktīvs)'))}
@@ -316,9 +311,11 @@ ${infoOpen?`<div class=info-draw onclick="if(event.target===this){infoOpen=false
 </div></div>`:''}`}
 // ---- admin ----
 function adminOpen(){if(!SRV)return;adm={};go('admin')}
-function adminV(){return hdr('Admin')+(adm.list?`<small class=mu>Aktīvie turnīri (${adm.list.length}). „Ieiet” atver turnīru ar pilnām rīkotāja tiesībām.</small>`+(adm.list.length?adm.list.map(t=>`<div class=card><b>${esc(t.name)}</b><br><small class=mu>${t.players} spēlētāji · ${t.round}. kārta · ${t.hands} partijas</small><br><button class=pri style="margin-top:8px" onclick="adminEnter('${t.tid}')">Ieiet kā rīkotājs</button></div>`).join(''):'<div class="card mu">Nav aktīvu turnīru.</div>')+`<button onclick="adminLogin(1)">Atjaunot sarakstu</button>`:`<div class=card><div class=lbl>Admin parole</div><input id=ap type=password placeholder="Parole" autocomplete="off"><button class=pri onclick="adminLogin()" style="width:100%;margin-top:8px">Ieiet</button></div>`)}
-function adminLogin(again){const pw=again?adm.pw:$('#ap').value;fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})}).then(r=>r.status===200?r.json():Promise.reject(new Error(r.status===403?'Nepareiza admin parole':r.status===404?'Admin režīms nav ieslēgts serverī (nav iestatīta ADMIN_PASSWORD)':r.status===429?'Pārāk daudz mēģinājumu, pamēģini vēlāk':'servera kļūda '+r.status))).then(d=>{adm={pw,list:d.list};render()}).catch(e=>alert(e.message))}
+function adminV(){const hist=adm.arch||[];return hdr('Admin')+(adm.list?`<small class=mu>Aktīvie turnīri (${adm.list.length}). „Ieiet” atver turnīru ar pilnām rīkotāja tiesībām.</small>`+(adm.list.length?adm.list.map(t=>`<div class=card><b>${esc(t.name)}</b><br><small class=mu>${t.players} spēlētāji · ${t.round}. kārta · ${t.hands} partijas</small><br><button class=pri style="margin-top:8px" onclick="adminEnter('${t.tid}')">Ieiet kā rīkotājs</button></div>`).join(''):'<div class="card mu">Nav aktīvu turnīru.</div>')+`<div class=lbl style="margin-top:18px">Vēsture (${hist.length})</div>`+(hist.length?hist.map(a=>`<div class=card><b>${esc(a.name)}</b><br><small class=mu>${a.players} spēlētāji · ${a.rounds} partijas · ${fmtT(a.savedAt)}</small><br><button class=danger style="margin-top:8px;min-height:0;padding:8px 14px" onclick="adminDelArch('${a.id}','${esc(a.name)}')">Dzēst no vēstures</button></div>`).join(''):'<div class="card mu">Vēsturē nav turnīru.</div>')+`<button onclick="adminLogin(1)">Atjaunot sarakstu</button>`:`<div class=card><div class=lbl>Admin parole</div><input id=ap type=password placeholder="Parole" autocomplete="off"><button class=pri onclick="adminLogin()" style="width:100%;margin-top:8px">Ieiet</button></div>`)}
+function adminLogin(again){const pw=again?adm.pw:$('#ap').value;fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})}).then(r=>r.status===200?r.json():Promise.reject(new Error(r.status===403?'Nepareiza admin parole':r.status===404?'Admin režīms nav ieslēgts serverī (nav iestatīta ADMIN_PASSWORD)':r.status===429?'Pārāk daudz mēģinājumu, pamēģini vēlāk':'servera kļūda '+r.status))).then(d=>{adm={pw,list:d.list,arch:d.arch||[]};render()}).catch(e=>alert(e.message))}
 function adminEnter(tid){fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:adm.pw,tid})}).then(r=>r.ok?r.json():Promise.reject(new Error('Neizdevās ieiet'))).then(d=>{myT[tid]={token:d.token,host:d.host,name:d.name};ls.set('myT',myT);enterT(tid)}).catch(e=>alert(e.message))}
+function adminDelArch(id,name){if(!confirm('Dzēst "'+name+'" no vēstures neatgriezeniski?'))return;
+ fetch('/api/archive/'+id,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:adm.pw})}).then(r=>{if(!r.ok)return Promise.reject(new Error('Neizdevās dzēst'))}).then(()=>{if(archView&&archView.id===id){archView=null;if(view.startsWith('hist')&&view!=='hist')go('hist','replace')}if(view==='hist')loadArch();else adminLogin(1)}).catch(e=>alert(e.message))}
 // ---- izveidot turnīru ----
 function createV(){return hdr('Izveidot turnīru')+`<div class=card>
 <div class=lbl>Nosaukums</div><input id=tn placeholder="Zoles turnīrs">
@@ -442,9 +439,9 @@ all.slice().sort((a,b)=>a.t-b.t).forEach(r=>{const tb=(r.rd===cfg.round?cfg.tabl
 Object.keys(r.d||{}).forEach(p=>par.push([r.rd,tn,r.id,r.g||'',r.dl||'',p,r.d[p]]))});
 const csv2=par.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\n');
 setTimeout(()=>{const a2=document.createElement('a');a2.href=URL.createObjectURL(new Blob(['\ufeff'+csv2],{type:'text/csv;charset=utf-8'}));a2.download=(cfg.name||'zole')+'_partijas.csv';a2.click();URL.revokeObjectURL(a2.href)},300)}
-function hostV(){return hdr('Rīkotāja panelis')+(cfg?`<div id=hs>${hostStat()}</div>${editUI()}${hostCfgUI()}<button class=pri style="width:100%;margin-top:12px" onclick="archiveT()">Beigt turnīru un saglabāt</button><button class=danger style="width:100%" onclick="endT()">Beigt un dzēst turnīru</button>`:loadCard())}
-function endT(){if(confirm('Beigt turnīru? Visi dati tiks dzēsti. Vispirms lejupielādē Excel!')){ending=true;api('/api/t/'+cur,'DELETE',null,1).then(()=>{delete myT[cur];ls.set('myT',myT);go('home')}).catch(e=>{ending=false;alert('Neizdevās: '+e.message)})}}
-function archiveT(){if(!confirm('Beigt turnīru un saglabāt vēsturē? Turnīrs vairs nebūs aktīvs, bet rezultātus varēs apskatīt bez paroles.'))return;
+function hostV(){return hdr('Rīkotāja panelis')+(cfg?`<div id=hs>${hostStat()}</div>${editUI()}${hostCfgUI()}<button class=pri style="width:100%;margin-top:12px" onclick="archiveT()">Beigt turnīru</button>`:loadCard())}
+function endT(){archiveT()}
+function archiveT(){if(!confirm('Beigt turnīru? Turnīrs tiks saglabāts vēsturē un vairs nebūs aktīvs. Rezultātus varēs apskatīt vēsturē.'))return;
 ending=true;const tid0=cur,host0=(myT[cur]||{}).host;api('/api/t/'+cur+'/archive','POST',{},1).then(d=>{const ah=ls.get('archHost',{})||{};if(host0&&d&&d.id){ah[d.id]={tid:tid0,host:host0};ls.set('archHost',ah)}delete myT[tid0];ls.set('myT',myT);go('home')}).catch(e=>{ending=false;alert('Neizdevās saglabāt vēsturē: '+(e.message||e))})}
 function isArchHost(a){if(!a)return false;if(adm&&adm.pw)return true;const ah=ls.get('archHost',{})||{};if(ah[a.id])return true;if(a.tid&&myT[a.tid]&&myT[a.tid].host)return true;return false}
 function claimArchHost(id){const pw=prompt('Rīkotāja parole:');if(!pw)return;
