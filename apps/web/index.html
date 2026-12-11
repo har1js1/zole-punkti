@@ -376,7 +376,7 @@ ${outUI()}
 <button class=pri style="width:100%;margin:0 0 8px;min-height:0;padding:10px 12px" onclick="exportT();hideFilesPop()">⬇ Excel</button>
 <button style="width:100%;margin:0;min-height:0;padding:10px 12px" onclick="exportReady();hideFilesPop()">⬇ CSV</button>
 </div></div>
-<div class=bar style="margin-top:14px;gap:8px;align-items:stretch"><input id=newPl placeholder="pievieno speletajus" style="flex:1"><button class=pri style="min-height:0;padding:8px 14px" onclick="addPlayersHost()">+</button></div>
+<div class=bar style="margin-top:14px;gap:8px;align-items:stretch"><input id=newPl placeholder="pievieno speletajus" style="flex:1" enterkeyhint=go onkeydown="if(event.key==='Enter'||event.keyCode===13){event.preventDefault();addPlayersHost()}"><button class=pri style="min-height:0;padding:8px 14px" onclick="addPlayersHost()">+</button></div>
 </div>`}
 return st}
 function togFilesPop(e){if(e)e.stopPropagation();const p=$('#filesPop');if(!p)return;p.style.display=p.style.display==='none'?'block':'none'}
@@ -466,7 +466,7 @@ function tmClose(){tmOpenF=false;tmv=null;render()}
 function tmCtl(){const s=tmS(),ms=msLeft(),act=s.run&&ms>0;
 return `<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:8px 0"><div style="color:var(--gd);display:flex;align-items:center;gap:12px">${pie(88)}<div><div class=bigtm style="font-size:42px"><span class=tm></span></div><small class=mu>${tmLbl()}</small></div></div>
 <div style="flex:1;min-width:210px"><button class=pri onclick="tmStart()" ${act||ms<=0?'disabled':''}>▶ Sākt</button><button onclick="tmPause()" ${act?'':'disabled'}>⏸ Pauze</button><button onclick="tmReset()">↺ Atiestatīt</button>
-<div class=bar><input class=ti style="flex:1" placeholder="mm:ss" value="${esc(tmv!==null?tmv:fmtMs(ms))}" oninput="tmv=this.value"><button onclick="tmEdit()">Labot laiku</button></div></div></div>`}
+<div class=bar><input class=ti style="flex:1" placeholder="mm:ss" value="${esc(tmv!==null?tmv:fmtMs(ms))}" oninput="tmv=this.value" enterkeyhint=go onkeydown="if(event.key==='Enter'||event.keyCode===13){event.preventDefault();tmEdit()}"><button onclick="tmEdit()">Labot laiku</button></div></div></div>`}
 // ---- rīkotājs: atgriezties iepriekšējā kārtā, laiks no jauna, partiju punktu labošana ----
 function prevRound(){if(!cfg||cfg.round<2)return;
 const h=(cfg.hist||[]).slice(),i=h.map(x=>x.round).lastIndexOf(cfg.round-1);
@@ -845,7 +845,7 @@ function hand(pl,sv,rs){saver=sv;initH(pl,rs);
  const resStep=step('result',nm?3:2,esc(resTitle),sumRes,resBody);
  const stAll=nm?[['main',mainStep],['game',gameStep],['result',resStep]]:[['game',gameStep],['result',resStep]];
  const stepHtml=stAll.filter(s=>s[0]===op).concat(stAll.filter(s=>s[0]!==op)).map(s=>s[1]).join('');
- return `<div class=card><h3>Jauna partija</h3>${R().mode==='P'?`<div class=lbl>Pules uz galda: <b>${pool(H.rs)}</b></div>`:''}
+ return `<div class=card id=hcard><h3>Jauna partija</h3>${R().mode==='P'?`<div class=lbl>Pules uz galda: <b>${pool(H.rs)}</b></div>`:''}
  ${pl.length>3?`<div class=lbl>Dalītājs (nespēlē) <button onclick="H.chg=!H.chg;render()" style="min-height:0;padding:4px 10px">mainīt</button></div>${H.chg?pl.map((p,i)=>B(H.dealer===i,'dealer',i,p)).join(''):`<b>${esc(pl[H.dealer])}</b>`}`:''}
  ${stepHtml}
  <div id=pv>${pvH(d)}</div>
@@ -860,6 +860,10 @@ if(!H.g||H.main==null||H.o==null)return null;const v=GM()[H.g][H.o][1],o=R().opp
 pl.forEach(p=>d[p]=p===H.main?v*o*(n-1):-v*o);
 if(R().mode==='P'&&H.g==='Lielais'&&pool(H.rs)>0){d[H.main]+=v>0?n:-n;H.plc=v>0?-1:1}
 return d}
+// Enter = "Save hand" while a complete hand is being entered (keyboard on a computer). Enter keeps its
+// normal action for controls outside the new-hand card (back, table buttons, hand history).
+let svEnt=0;
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.keyCode!==13)return;const b=$('#sv');if(!b||b.disabled||e.target===b||infoOpen)return;const c=b.closest('.card');if(c&&!c.contains(e.target)&&/^(A|BUTTON|INPUT|SELECT|SUMMARY|TEXTAREA)$/.test(e.target.tagName))return;e.preventDefault();if(e.repeat||Date.now()-svEnt<1000)return;svEnt=Date.now();hsave()});
 function hsave(){if(!H)return render();const d=deltas();if(!d)return;window[saver]({t:Date.now(),dl:H.pl[H.dealer],m:H.main||undefined,g:H.g,o:(H.g==='Custom'||H.g==='Pule')?H.g:GM()[H.g][H.o][0],d,pl:H.plc||undefined})}
 if(!bootRoute()){loadList();render()}
 </script></body></html>
