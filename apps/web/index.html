@@ -150,7 +150,7 @@ button.newtbl:active{background:rgba(216,182,92,.16)}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-const VERSION='5.4';
+const VERSION='5.5';
 const fmt=n=>(n>0?'+':'')+(Math.round(n*10)/10);
 // Punkti: [nosaukums, punkti spēlētājam]; pretinieki saņem pretējo zīmi (pusi vai visu).
 const BASE={"Lielais":[["Uzvara 61–90",2],["Uzvara 91+ (jaņi)",4],["Uzvara visi stiķi",6],["Zaudējums 31–60",-4],["Zaudējums ≤30",-6],["Zaudējums, nav stiķu",-8]],
@@ -210,7 +210,7 @@ let navDepth=0;
 const V_T=['tmenu','table','tv','host','stats'],V_A=['histmenu','histv','histtv','histstats'];
 function routeURL(v){if(V_T.includes(v))return '#t/'+encodeURIComponent(cur||'')+'/'+v;if(V_A.includes(v))return '#a/'+encodeURIComponent((archView&&archView.id)||'')+'/'+v;return '#'+v}
 function navBack(p){if(navDepth>0){history.back();return}go(p)}
-function go(v,nav){if(!['tmenu','table','tv','host','stats','hist','histv','histmenu','histtv','histstats'].includes(v)){closeT();cur=null;cfg=null;rounds=[]}if(v!=='admin')adm={};view=v;H=null;pendDl=null;tmOpenF=false;tmv=null;ordEd=false;dlPick=false;if(v==='table'&&cfg&&tbl!=null&&typeof done==='function'&&done(tbl)){tbl=null;ls.set('tbl_'+cur,null)}if(v==='home'){jsel=null;loadList()}if(v==='hist'){archList=null;loadArch();if(!cur){cfg=null;rounds=[]}}if(cur&&myT[cur]&&!cfg&&['tmenu','table','tv','host','stats'].includes(v))loadT();
+function go(v,nav){if(!['tmenu','table','tv','host','stats','hist','histv','histmenu','histtv','histstats'].includes(v)){closeT();cur=null;cfg=null;rounds=[]}if(v!=='admin')adm={};view=v;if(v!=='tcreate')impT=null;if(v!=='solo')shareTxt=null;H=null;pendDl=null;tmOpenF=false;tmv=null;ordEd=false;dlPick=false;if(v==='table'&&cfg&&tbl!=null&&typeof done==='function'&&done(tbl)){tbl=null;ls.set('tbl_'+cur,null)}if(v==='home'){jsel=null;loadList()}if(v==='hist'){archList=null;loadArch();if(!cur){cfg=null;rounds=[]}}if(cur&&myT[cur]&&!cfg&&['tmenu','table','tv','host','stats'].includes(v))loadT();
  if(nav!==false){try{const st={v,cur,tbl,arch:archView&&archView.id};if(nav==='replace')history.replaceState(st,'',routeURL(v));else{history.pushState(st,'',routeURL(v));navDepth++}}catch(e){}}
  render();scrollTo(0,0)}
 function archRoute(id,v){view='hist';render();fetch('/api/archive/'+id).then(r=>r.ok?r.json():Promise.reject()).then(a=>{archView=a;cfg=a.cfg||null;rounds=a.rounds||[];if(cfg&&!cfg.tid&&a.tid)cfg={...cfg,tid:a.tid};go(v,'replace')}).catch(()=>go('hist','replace'))}
@@ -318,8 +318,49 @@ function adminRestoreArch(id,name){if(!confirm('Atjaunot "'+name+'" kā aktīvu 
  fetch('/api/archive/'+id+'/restore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:adm.pw})}).then(r=>{if(!r.ok)return Promise.reject(new Error('Neizdevās atjaunot'))}).then(()=>{const ah=ls.get('archHost',{})||{};delete ah[id];ls.set('archHost',ah);if(archView&&archView.id===id){archView=null;if(view.startsWith('hist')&&view!=='hist')go('hist','replace')}if(view==='hist')loadArch();else adminLogin(1)}).catch(e=>alert(e.message))}
 function adminDelArch(id,name){if(!confirm('Dzēst "'+name+'" no vēstures neatgriezeniski?'))return;
  fetch('/api/archive/'+id,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:adm.pw})}).then(r=>{if(!r.ok)return Promise.reject(new Error('Neizdevās dzēst'))}).then(()=>{if(archView&&archView.id===id){archView=null;if(view.startsWith('hist')&&view!=='hist')go('hist','replace')}if(view==='hist')loadArch();else adminLogin(1)}).catch(e=>alert(e.message))}
+// ---- pieraksta kopīgošana (solo) ----
+// Kods ir vienkāršs teksts: to var nosūtīt uz citu ierīci un tur ielīmēt. Sinhronizācija nav vajadzīga.
+function b64e(s){const b=new TextEncoder().encode(s);let o='';for(let i=0;i<b.length;i++)o+=String.fromCharCode(b[i]);return btoa(o).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function b64d(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new TextDecoder().decode(u)}
+function soloPayload(s){return {v:1,n:s.name||'',p:s.players||[],r:(s.rules&&s.rules.games)?s.rules:null,g:(s.rounds||[]).map(r=>{const o={t:r.t,g:r.g,o:r.o,dl:r.dl||'',d:r.d||{}};if(r.m)o.m=r.m;if(r.pl!=null)o.pl=r.pl;return o})}}
+function soloShareCode(s){return 'ZOLE1:'+b64e(JSON.stringify(soloPayload(s)))}
+function parseSoloShare(raw){
+ const s=String(raw||'').trim(),bodies=[];
+ const m=s.match(/ZOLE1:/i);
+ if(m){const toks=s.slice(m.index+6).split(/\s+/).filter(Boolean);for(let n=1;n<=toks.length;n++)bodies.push(toks.slice(0,n).join('').replace(/[^A-Za-z0-9_-]/g,''))}
+ else bodies.push(s.replace(/\s+/g,''));
+ for(const b of bodies){const r=parseSoloBody(b);if(r)return r}
+ return null}
+function parseSoloBody(t){
+ try{
+  if(!t)return null;
+  const o=JSON.parse(b64d(t));
+  if(!o||!Array.isArray(o.p)||!Array.isArray(o.g))return null;
+  const players=[...new Set(o.p.map(x=>String(x||'').trim()).filter(Boolean))].slice(0,4);
+  if(players.length<2)return null;
+  const rounds=o.g.map(r=>{
+   if(!r||!r.g||!r.d||typeof r.d!=='object')return null;
+   const d={};
+   for(const p of players){const v=Number(r.d[p]);if(r.d[p]!=null&&r.d[p]!==''&&isFinite(v))d[p]=v}
+   if(!Object.keys(d).length)return null;
+   const x={t:+r.t||Date.now(),g:String(r.g),o:r.o==null?String(r.g):String(r.o),dl:players.includes(r.dl)?r.dl:'',d};
+   if(r.m&&players.includes(r.m))x.m=r.m;
+   if(r.pl!=null&&isFinite(Number(r.pl)))x.pl=Number(r.pl);
+   return x;
+  }).filter(Boolean);
+  return {v:1,name:String(o.n||'').slice(0,60),players,rounds,rules:(o.r&&o.r.games)?o.r:null};
+ }catch(e){return null}
+}
+function copyShare(){const t=shareTxt;if(!t)return;
+ const ok=()=>alert('Kods nokopēts. Ielīmē to turnīra izveidē vai citā ierīcē.');
+ const fallback=()=>{try{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();ok()}catch(e){alert(t)}};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok).catch(fallback);else fallback()}
+function shareNative(){if(!shareTxt)return;if(navigator.share)return navigator.share({title:'Zoles pieraksts',text:shareTxt}).catch(()=>{});copyShare()}
 // ---- izveidot turnīru ----
-function createV(){return hdr('Izveidot turnīru')+`<div class=card>
+function createV(){return hdr('Izveidot turnīru')+`<details class=card><summary><b>📥 Pārnest no „Pierakstīt”</b></summary>
+<textarea id=impC rows=3 placeholder="Ielīmē kopīgošanas kodu" autocomplete="off" style="margin-top:8px"></textarea>
+<button class=pri style="width:100%;margin-top:8px" onclick="impCreate()">Ievietot</button>
+<small class=mu>Spēlētāji, noteikumi un jau pierakstītās partijas tiks pārnestas uz šo turnīru. Partijas kļūs par 1. kārtu.</small></details><div class=card>
 <div class=lbl>Nosaukums</div><input id=tn placeholder="Zoles turnīrs">
 <div class=lbl>Parole (to ievadīs spēlētāji, lai pievienotos)</div><input id=tw placeholder="Vismaz 3 simboli" autocomplete="off">
 <div class=lbl>Rīkotāja parole (lai vēlāk pieslēgtos kā rīkotājs no citas ierīces)</div><input id=th placeholder="Vismaz 3 simboli, atšķirīga no pirmās" autocomplete="off">
@@ -334,16 +375,45 @@ function createV(){return hdr('Izveidot turnīru')+`<div class=card>
 <div class=lbl>Lielie punkti galdā (pa vietām)</div><div class=bar>${[6,4,2,0].map((v,i)=>`<label style="flex:1;font-size:12px;color:var(--mu)">${i+1}. vieta<input id=lq${i} type=number step=any inputmode=decimal value=${v}></label>`).join('')}</div>
 <small class=mu>Ja rezultāts ir neizšķirts, attiecīgo vietu punkti tiek sadalīti vienādi. 3 spēlētāju galdā tiek izmantotas pirmās 3 vietas, 4 spēlētāju galdā visas 4.</small></div>
 ${rin(DEF)}
-<button class=pri onclick="createT()" style="width:100%">Izveidot turnīru (1. kārta, nejauša sēdināšana)</button>`}
+<button class=pri id=tcreateBtn onclick="createT()" style="width:100%">Izveidot turnīru (1. kārta, nejauša sēdināšana)</button>`}
+let impT=null;
+function impCreate(){const d=parseSoloShare($('#impC')&&$('#impC').value);
+ if(!d)return alert('Nederīgs kods. Pārbaudi, ka nokopēts viss kods.');
+ impT=d;
+ const nm=$('#tn'),tp=$('#tp'),btn=$('#tcreateBtn');
+ if(nm&&!nm.value.trim())nm.value=d.name||'';
+ if(tp){const cur=tp.value.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);tp.value=[...new Set([...d.players,...cur])].join('\n');lpv()}
+ if(btn)btn.textContent=d.rounds.length?'Izveidot turnīru (pārnestās partijas = 1. kārta)':'Izveidot turnīru (1. kārta, nejauša sēdināšana)';
+ if(d.rules&&$('#rw'))$('#rw').outerHTML=rin(d.rules,true);
+ alert('Ieviests: '+d.players.length+' spēlētāji, '+d.rounds.length+' partijas.'+(d.rounds.length?'\nPartijas kļūs par 1. kārtu — turnīrs sāksies ar 2. kārtu.':''))}
 function createT(){const pl=[...new Set($('#tp').value.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean))];
 if(!layout(pl.length))return alert('Vajag 3, 4 vai vismaz 6 spēlētājus (pa 3, pārpalikums pa 4).');
 const pw=$('#tw').value.trim(),hp=$('#th').value.trim();if(pw.length<3||hp.length<3)return alert('Ievadi abas paroles (vismaz 3 simboli katra).');if(pw===hp)return alert('Rīkotāja parolei jābūt citādai nekā spēlētāju parolei.');
 const rules=readRules();if(!rules)return;
 const lp=[0,1,2,3].map(i=>parseFloat(String($('#lq'+i).value).replace(',','.')));if(lp.some(x=>!isFinite(x)))return alert('Ievadi lielos punktus visām 4 vietām (skaitļus).');
 const useH=$('#lkH')&&$('#lkH').checked,useT=$('#lkT')&&$('#lkT').checked;const hv=Math.max(1,parseInt($('#lv')&&$('#lv').value)||24),tv=Math.max(1,parseInt($('#lt')&&$('#lt').value)||60);const lk=!useH&&!useT?'n':useH&&useT?'ht':useH?'h':'t';
-const c={name:$('#tn').value.trim()||'Zoles turnīrs',players:pl,limit:{k:lk,v:lk==='t'?tv:lk==='n'?0:hv,h:useH?hv:0,t:useT?tv:0},rules,round:1,total:$('#tnl').checked?0:Math.max(1,parseInt($('#tr').value)||7),start:Date.now(),lp,tables:seat(shuffle(pl))};
+const imp=impT&&impT.rounds&&impT.rounds.length?impT:null,impPl=imp?imp.players.filter(p=>pl.includes(p)):[],useImp=!!(imp&&impPl.length>=2);
+const order=useImp?[...impPl,...shuffle(pl.filter(p=>!impPl.includes(p)))]:shuffle(pl);
+const c={name:$('#tn').value.trim()||'Zoles turnīrs',players:pl,limit:{k:lk,v:lk==='t'?tv:lk==='n'?0:hv,h:useH?hv:0,t:useT?tv:0},rules,round:useImp?2:1,total:$('#tnl').checked?0:Math.max(1,parseInt($('#tr').value)||7),start:Date.now(),lp,tables:seat(order)};
+if(useImp)c.hist=[{round:1,tables:[{n:(imp.name||'Pieraksts'),players:impPl,imported:1}]}];
 if(useT)c.tm={run:false,left:tv*60000,at:0,go:false,full:tv*60000};
-fetch('/api/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cfg:c,password:pw,hostPassword:hp})}).then(r=>r.ok?r.json():Promise.reject(new Error('servera kļūda '+r.status))).then(d=>{myT[d.tid]={token:d.token,host:d.host,name:c.name};ls.set('myT',myT);enterT(d.tid,true)}).catch(e=>alert('Neizdevās: '+e.message))}
+fetch('/api/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cfg:c,password:pw,hostPassword:hp})}).then(r=>r.ok?r.json():Promise.reject(new Error('servera kļūda '+r.status))).then(d=>{
+ myT[d.tid]={token:d.token,host:d.host,name:c.name};ls.set('myT',myT);
+ const enter=()=>{impT=null;enterT(d.tid,true)};
+ if(useImp)importSoloRounds(d.tid,d.token,imp.rounds,impPl).then(n=>{enter();if(n)setTimeout(()=>alert('No pieraksta pārnestas '+n+' partijas (1. kārta).'),150)}).catch(e=>{enter();alert('Turnīrs izveidots, bet partijas neizdevās pilnībā pārnest: '+e.message)});
+ else enter();
+}).catch(e=>alert('Neizdevās: '+e.message))}
+function importSoloRounds(tid,token,rounds,players){
+ const q=[];rounds.forEach(r=>{const d={};players.forEach(p=>{if(r.d[p]!=null&&isFinite(Number(r.d[p])))d[p]=Number(r.d[p])});
+  if(!Object.keys(d).length)return;
+  const rec={tid,table:0,rd:1,t:+r.t||Date.now(),g:r.g,o:r.o||r.g,dl:players.includes(r.dl)?r.dl:'',d};
+  if(r.m&&players.includes(r.m))rec.m=r.m;
+  if(r.pl!=null)rec.pl=r.pl;
+  q.push(rec)});
+ let i=0,n=0;
+ const worker=()=>{if(i>=q.length)return Promise.resolve();const rec=q[i++];
+  return fetch('/api/t/'+tid+'/round',{method:'POST',headers:{'Content-Type':'application/json','X-Token':token},body:JSON.stringify(rec)}).then(res=>{if(!res.ok)throw new Error('servera kļūda '+res.status);n++;return worker()})};
+ return Promise.all(Array.from({length:Math.min(6,q.length)},worker)).then(()=>n)}
 // ---- pievienoties ----
 function tlist(){return list.length?`<div class=lbl>Aktīvie turnīri</div>`+list.map(t=>myT[t.tid]?`<button class=big onclick="enterT('${t.tid}')"><span class="home-act"><span class=ic>📅</span><span class=nm>${esc(t.name)}</span><span class=home-badge>✓ pievienots</span></span></button>`:jsel===t.tid?`<div class=card><b>${esc(t.name)}</b><input id=jp type=password placeholder="Parole (spēlētāja vai rīkotāja)" autocomplete="off" enterkeyhint=go onkeydown="if(event.key==='Enter'||event.keyCode===13){event.preventDefault();doJoin('${t.tid}')}"><button class=pri onclick="doJoin('${t.tid}')">Pievienoties</button><button onclick="jsel=null;render()">Atcelt</button></div>`:`<button class=big onclick="jsel='${t.tid}';render()"><span class="home-act"><span class=ic>📅</span><span class=nm>${esc(t.name)}</span><small>Spied, lai ievadītu paroli</small></span></button>`).join(''):''}
 function doJoin(tid){const pw=$('#jp').value;
@@ -472,6 +542,7 @@ function prevRound(){if(!cfg||cfg.round<2)return;
 const h=(cfg.hist||[]).slice(),i=h.map(x=>x.round).lastIndexOf(cfg.round-1);
 if(i<0)return alert('Iepriekšējās kārtas galdu sadalījums nav saglabāts, atgriezties nevar.');
 const cr=tRounds().filter(r=>r.rd===cfg.round),prev=h[i];
+if(prev.tables.some(t=>t.imported))return alert('Iepriekšējā kārta ir pārnesta no „Pierakstīt”, tajā atgriezties nevar.');
 if(!confirm('Atgriezties '+(cfg.round-1)+'. kārtā?'+(cr.length?'\n\nŠīs ('+cfg.round+'.) kārtas '+cr.length+' partijas tiks dzēstas.':'')+((cfg.limit.k==='t'||cfg.limit.k==='ht')?'\nLaiks tiks atiestatīts, sāc to rīkotāja panelī.':'')))return;
 h.splice(i,1);
 Promise.all(cr.map(r=>api('/api/t/'+cur+'/round/'+r.id,'DELETE',null,1)))
@@ -727,18 +798,30 @@ if(i<T)setTimeout(step,70+i*9);else{drawing=false;if(H&&H.pl.length===n){H.deale
 setTimeout(step,200)}
 // ---- spēle ar draugiem ----
 function svSolo(){solos[sc]=solo;ls.set('solos',solos)}
-function addS(){solos.push({players:[],rounds:[]});sc=solos.length-1;ls.set('sc',sc);solo=solos[sc];svSolo();H=null;render();scrollTo(0,0)}
-function swS(k){sc=k;ls.set('sc',k);solo=solos[k];H=null;render();scrollTo(0,0)}
+let shareTxt=null;
+function soloImpUI(){return `<details class=card><summary>📥 Ielīmēt pierakstu</summary><textarea id=impS rows=3 placeholder="Ielīmē kopīgošanas kodu" autocomplete="off" style="margin-top:8px"></textarea><button class=pri style="width:100%;margin-top:8px" onclick="soloImportDo()">Ievietot</button><small class=mu>Ievietotais pieraksts paliek šajā ierīcē. Sinhronizācija nav vajadzīga.</small></details>`}
+function soloShare(){if(!solo.players.length)return alert('Vispirms sāc pierakstu.');shareTxt=soloShareCode(solo);render();scrollTo(0,0)}
+function soloImportDo(){const d=parseSoloShare($('#impS')&&$('#impS').value);
+ if(!d)return alert('Nederīgs kods. Pārbaudi, ka nokopēts viss kods.');
+ let k=solos.findIndex(t=>!t.players||!t.players.length);
+ if(k<0){if(solos.length>=8)return alert('Ir jau 8 galdiņi — vispirms dzēs kādu.');solos.push({players:[],rounds:[]});k=solos.length-1}
+ solos[k]={name:d.name||('Galds '+(k+1)),players:d.players,rounds:d.rounds,rules:d.rules||DEF};
+ sc=k;ls.set('sc',sc);solo=solos[sc];svSolo();shareTxt=null;H=null;render();scrollTo(0,0);
+ alert('Ieviests: '+d.players.length+' spēlētāji, '+d.rounds.length+' partijas.')}
+function addS(){solos.push({players:[],rounds:[]});sc=solos.length-1;ls.set('sc',sc);solo=solos[sc];svSolo();H=null;shareTxt=null;render();scrollTo(0,0)}
+function swS(k){sc=k;ls.set('sc',k);solo=solos[k];H=null;shareTxt=null;render();scrollTo(0,0)}
 function soloV(){const b='style="min-height:0;padding:4px 10px;font-size:13px"',sw=solos.map((t,k)=>`<button class="${sc===k?'on':''}" ${b} onclick="swS(${k})">${esc(t.name||'Galds '+(k+1))}</button>`).join(''),
 add=solos.length<8&&solos.every(t=>t.players.length>0)?`<button class=newtbl ${b} onclick="addS()">+ jauns galds</button>`:'';
 return soloV0()+`<div class=lbl>Galds</div>${sw}${add}`}
 function soloV0(){const s=solo;
-if(!s.players.length)return hdr(solo.name||'Galds '+(sc+1))+`<div class=card><input id=sn placeholder="Galda nosaukums (nav obligāti)" style="margin-bottom:10px"><p>Spēlētāji (2–4)</p>${[0,1,2,3].map(i=>`<input id=n${i} placeholder="${i+1}. spēlētājs${i>1?' (nav obligāti)':''}">`).join('')}</div>${rin(DEF)}<button class=pri style="width:100%" onclick="soloStart()">Sākt</button>`;
-return hdr(solo.name||'Galds '+(sc+1),ordBtn())+board(s.players,s.rounds,'ordS')+hand(s.players,'saveS',s.rounds)+hist(s.rounds,'undoS()')+`<button onclick="exportS()">⬇ Lejupielādēt Excel</button><button onclick="soloNew()">Dzēst galdiņu</button>`}
-function soloStart(){const p=[0,1,2,3].map(i=>$('#n'+i).value.trim()).filter(Boolean);if(p.length<2||new Set(p).size!==p.length)return alert('Ievadi 2–4 dažādus vārdus.');const rules=readRules();if(!rules)return;solo={players:p,rounds:[],rules,name:$('#sn').value.trim()};svSolo();render()}
-function saveS(rec){solo.rounds.push(rec);svSolo();H=null;if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();render();jumpTop()}
-function undoS(){if(solo.rounds.length&&confirm('Dzēst pēdējo partiju?')){const r=solo.rounds.pop();svSolo();pendDl=r.dl?{p:r.dl,n:solo.rounds.length}:null;render()}}
-function soloNew(){if(confirm('Dzēst šī galda spēlētājus un rezultātus?')){if(sc>=2){solos.splice(sc,1);sc=sc-1;solo=solos[sc];ls.set('sc',sc);ls.set('solos',solos)}else{solo={players:[],rounds:[]};svSolo()}render()}}
+if(!s.players.length)return hdr(solo.name||'Galds '+(sc+1))+`<div class=card><input id=sn placeholder="Galda nosaukums (nav obligāti)" style="margin-bottom:10px"><p>Spēlētāji (2–4)</p>${[0,1,2,3].map(i=>`<input id=n${i} placeholder="${i+1}. spēlētājs${i>1?' (nav obligāti)':''}">`).join('')}</div>${rin(DEF)}<button class=pri style="width:100%" onclick="soloStart()">Sākt</button>`+soloImpUI();
+return hdr(solo.name||'Galds '+(sc+1),ordBtn())+board(s.players,s.rounds,'ordS')+hand(s.players,'saveS',s.rounds)+hist(s.rounds,'undoS()')+
+`${shareTxt?`<div class=card><b>Kopīgošanas kods</b><textarea readonly rows=4 onclick="this.select()" style="width:100%;margin-top:8px;font-size:12px">${esc(shareTxt)}</textarea><div class=bar style="gap:8px;margin-top:8px"><button class=pri style="flex:1;min-height:0;padding:10px" onclick="copyShare()">Kopēt</button><button style="flex:1;min-height:0;padding:10px" onclick="shareNative()">Dalīties</button></div><button style="width:100%" onclick="shareTxt=null;render()">Aizvērt</button><small class=mu>Nosūti kodu citai ierīcei vai ielīmē to turnīra izveidē.</small></div>`:''}
+<button onclick="soloShare()">📤 Dalīties ar pierakstu</button>${soloImpUI()}<button onclick="exportS()">⬇ Lejupielādēt Excel</button><button onclick="soloNew()">Dzēst galdiņu</button>`}
+function soloStart(){const p=[0,1,2,3].map(i=>$('#n'+i).value.trim()).filter(Boolean);if(p.length<2||new Set(p).size!==p.length)return alert('Ievadi 2–4 dažādus vārdus.');const rules=readRules();if(!rules)return;solo={players:p,rounds:[],rules,name:$('#sn').value.trim()};svSolo();shareTxt=null;render()}
+function saveS(rec){solo.rounds.push(rec);svSolo();H=null;shareTxt=null;if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();render();jumpTop()}
+function undoS(){if(solo.rounds.length&&confirm('Dzēst pēdējo partiju?')){const r=solo.rounds.pop();svSolo();shareTxt=null;pendDl=r.dl?{p:r.dl,n:solo.rounds.length}:null;render()}}
+function soloNew(){if(confirm('Dzēst šī galda spēlētājus un rezultātus?')){shareTxt=null;if(sc>=2){solos.splice(sc,1);sc=sc-1;solo=solos[sc];ls.set('sc',sc);ls.set('solos',solos)}else{solo={players:[],rounds:[]};svSolo()}render()}}
 function board(pl,rs,fn){initH(pl,rs);const t=totals(rs);return `<div class=sb id=ol data-n="${pl.length}" data-fn="${fn}">${pl.map((p,i)=>`<div data-i="${i}" class="${H.dealer===i?'dl':''}" onclick="setDl(${i})">${ordEd?'<span class=hd onclick="event.stopPropagation()" onpointerdown="dgS(event,this)" onpointermove="dgM(event)" onpointerup="dgE()" onpointercancel="dgE()">⠿</span>':''}<b>${esc(p)}</b><span class="${(t[p]||0)<0?'n':''}">${fmt(t[p]||0)}</span></div>`).join('')}</div><small class=mu>${ordEd?(dlPick?'Spied uz spēlētāja, kurš kļūs par dalītāju.':'Velc ⠿, lai mainītu vietas, vai spied „Izvēlēties dalītāju”. Kad gatavs, nospied „Gatavs”.'):''}</small>`}
 function fmtT(ts){if(!ts)return '';try{const d=new Date(ts);return d.toLocaleString('lv-LV',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
 let histAll=false;

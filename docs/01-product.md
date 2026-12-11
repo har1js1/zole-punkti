@@ -18,7 +18,7 @@ Zole punkti is a scoreboard for live Zole tournaments and for a game on one devi
 - Statistics (how often each contract was played) and a chart.
 - Finish into history, then view, restore, or delete that archive.
 - Excel download built in the browser.
-- Solo scoring stored only on this device, including a two-player student game.
+- Solo scoring stored only on this device, including a two-player student game. A solo table can be shared as a text code (copy or the phone share sheet) and pasted into another device's solo screen, or into Create tournament. Imported hands become round 1 and the tournament starts with round 2.
 
 ## Out of scope
 
