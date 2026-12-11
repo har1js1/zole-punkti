@@ -177,9 +177,10 @@ document.addEventListener('focusout',()=>{if(hrP){hrP=false;setTimeout(()=>hr(),
 // Pieprasījumiem ir taimauts: "iestrēdzis" savienojums nedrīkst uz visiem laikiem pakārt pogu vai lapu.
 const api=(p,m,b,host)=>{const t=myT[cur]||{},ac=typeof AbortController==='function'?new AbortController():null,to=ac&&setTimeout(()=>ac.abort(),15000);return fetch(p,{method:m,headers:{'Content-Type':'application/json','X-Token':t.token||'','X-Host':host&&t.host?t.host:''},body:b?JSON.stringify(b):undefined,signal:ac?ac.signal:undefined}).then(r=>{if(!r.ok)throw new Error(r.status===403?'nav atļaujas':'servera kļūda '+r.status);return r.json().catch(()=>({}))}).catch(e=>{if(e&&e.name==='AbortError')throw new Error('serveris neatbild');throw e}).finally(()=>to&&clearTimeout(to))};
 function syncDlFromCfg(){if(!H||!H.pl||!cfg||tbl==null||!cfg.tables||!cfg.tables[tbl]||!cfg.tables[tbl].dl)return;const dl=cfg.tables[tbl].dl,i=H.pl.indexOf(dl);if(i<0)return;
- // cfg.dl atkārto pēdējo zināmo dalītāju. To pašu vērtību vēlreiz neuzspiež, citādi pēc
- // telefona atbloķēšanas (vai cita cfg atjauninājuma) dalītājs atlec atpakaļ pie iepriekšējā.
- const k=sbKey();if(seenDl[k]===dl)return;
+ // Kamēr kārtā nav nospēlēta neviena partija, dalītāju nosaka serveris (cfg.tables[tbl].dl), tāpēc visas ierīces rāda vienu un to pašu.
+ // Kad partijas ir nospēlētas, dalītāju nosaka pēdējā partija; cfg.dl (kas atkārto iepriekšējo) to nedrīkst atgriezt atpakaļ.
+ if(H.rs&&H.rs.length)return;
+ const k=sbKey();if(seenDl[k]===dl&&H.dealer===i)return;
  seenDl[k]=dl;H.dealer=i;try{drawnDl[k]=dl}catch(e){}}
 function applyCfg(c){const pr=cfg&&cfg.round;cfg=c&&c.limit?c:null;if(cfg&&pr!=null&&cfg.round!==pr){tbl=null;try{ls.set('tbl_'+cur,null)}catch(e){}}syncDlFromCfg()}
 function applyFull(c,rs){applyCfg(c);rounds=rs||[];syncDlFromCfg()}
@@ -826,7 +827,11 @@ const T0=cfg.tables[tbl];if(T0&&T0.dl&&T0.players&&T0.players.includes(T0.dl)){c
 ordEd=false;dlPick=false;drawing=true;render();
 const k0=Math.max(0,H.dealer),fin=Math.floor(Math.random()*n),T=n*3+((fin-k0+n)%n);let i=0;
 const step=()=>{i++;document.querySelectorAll('.sb>div').forEach((e,j)=>e.classList.toggle('dl',j===(k0+i)%n));
-if(i<T)setTimeout(step,70+i*9);else{drawing=false;if(H&&H.pl.length===n){H.dealer=fin;drawnDl[key]=H.pl[fin];if(n>3&&H.main===H.pl[fin])H.main=null;syncDl()}render()}};
+if(i<T)setTimeout(step,70+i*9);else{drawing=false;if(H&&H.pl.length===n){const T1=cfg&&cfg.tables&&cfg.tables[tbl];
+ // Ja cita ierīce jau izlozēja dalītāju, pieņemam tās rezultātu, nevis savu: citādi divas ierīces izlozē divus dažādus.
+ if(T1&&T1.dl&&H.pl.includes(T1.dl)){H.dealer=H.pl.indexOf(T1.dl);drawnDl[key]=T1.dl}
+ else{H.dealer=fin;drawnDl[key]=H.pl[fin];syncDl()}
+ if(n>3&&H.main===H.pl[H.dealer])H.main=null}render()}};
 setTimeout(step,200)}
 // ---- spēle ar draugiem ----
 function svSolo(){solos[sc]=solo;ls.set('solos',solos)}
@@ -919,10 +924,12 @@ function dgS(e,h){DG=h.parentNode;dgAt=Date.now();DG.style.opacity=.6;h.setPoint
 function dgM(e){if(!DG)return;const el=document.elementFromPoint(e.clientX,e.clientY),r=el&&el.closest&&el.closest('[data-i]');if(!r||r===DG||r.parentNode!==DG.parentNode)return;const b=r.getBoundingClientRect(),hz=r.parentNode.classList.contains('sb'),bf=hz?e.clientX<b.left+b.width/2:e.clientY<b.top+b.height/2;r.parentNode.insertBefore(DG,bf?r:r.nextSibling)}
 function dgE(){if(!DG)return;DG.style.opacity=1;DG=null;const l=$('#ol');window[l.dataset.fn]([...l.children].map(x=>+x.dataset.i));if(hrSkip){hrSkip=0;render()}}
 function ordS(ix){const old=solo.players,pl=ix.map(i=>old[i]),dn=H&&H.pl?H.pl[H.dealer]:null;solo.players=pl;if(H){H.pl=pl;if(dn){const ni=pl.indexOf(dn);if(ni>=0)H.dealer=ni}}svSolo();render()}
-function ordT(ix){const old=cfg.tables[tbl].players,pl=ix.map(i=>old[i]),dn=H&&H.pl?H.pl[H.dealer]:null;
-cfg.tables[tbl].players=pl;if(H){H.pl=pl;if(dn){const ni=pl.indexOf(dn);if(ni>=0)H.dealer=ni}}
+// Secību maina pēc tās kārtības, ko lietotājs redz un velk (H.pl), nevis pēc servera kopijas, kas var būt jaunāka:
+// citādi dalītājs (un vietu secība) tiek pārrēķināts no nepareiza pamata un ierīcēs nesakrīt.
+function ordT(ix){const T=cfg.tables[tbl];if(!T||!Array.isArray(ix)||ix.length!==T.players.length||new Set(ix).size!==ix.length)return;const old=(H&&H.pl&&H.pl.length===ix.length)?H.pl.slice():T.players.slice(),pl=ix.map(i=>old[i]),dn=H&&H.pl?H.pl[H.dealer]:null;
+if(H){H.pl=pl;if(dn){const ni=pl.indexOf(dn);if(ni>=0)H.dealer=ni}}
 const key=sbKey();if(dn&&drawnDl[key])drawnDl[key]=dn;
-const dn2=H&&H.pl?H.pl[H.dealer]:null;if(dn2&&cfg.tables[tbl])cfg.tables[tbl].dl=dn2;api('/api/t/'+cur+'/order','POST',{table:tbl,players:pl,dealer:dn2||undefined}).catch(e=>alert('Neizdevās: '+e.message))}
+const dn2=H&&H.pl?H.pl[H.dealer]:null;api('/api/t/'+cur+'/order','POST',{table:tbl,players:pl,dealer:dn2||undefined}).then(()=>{T.players=pl;if(dn2)T.dl=dn2;if(H)H.dealer=dlForRound(H.pl,H.rs||[])}).catch(e=>alert('Neizdevās: '+e.message))}
 // ---- partijas ievade ----
 let saver=null;
 const toneLbl=l=>{const s=String(l),m=/^(Zaudējums, nav stiķu|Zaudējums|Zaudētājs|Uzvara)(?=\s|$|\(|[,.;:!?–—])/.exec(s);return m?`<span class="${m[1]==='Uzvara'?'win':'lose'}">${esc(s)}</span>`:esc(s)};
