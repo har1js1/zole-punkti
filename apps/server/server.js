@@ -39,7 +39,7 @@ function flushDisk(){wT=null;if(wBusy){wT=setTimeout(flushDisk,500);return}wBusy
 async function flushRedis(){rT=null;if(!RU||rBusy)return;rBusy=true;rLast=Date.now();const v=sv;
   try{const gz=await new Promise((ok,no)=>zlib.gzip(dump(),(e,b)=>e?no(e):ok(b)));await rcmd(['SET','zole2','gz:'+gz.toString('base64')]);rOk=v}catch(e){console.log('Redis save failed:',e.message)}finally{rBusy=false}}
 // fast=1: strukturālas izmaiņas (izveide, arhivēšana, dzēšana, cfg) raksta Redis ~1,5 s laikā, nevis līdz 15 s
-function save(fast){const old=Date.now()-10*864e5;Object.keys(st.ts).forEach(k=>{if(st.ts[k].created<old){delete st.ts[k];send(k,{type:'gone'})}});st._saved=Date.now();sv++;
+function save(fast){const old=Date.now()-10*864e5;Object.keys(st.ts).forEach(k=>{const t=st.ts[k];if(t.created<old){st.arch=st.arch||[];st.arch.push({id:rid(8),tid:k,name:(t.cfg&&t.cfg.name)||'Turnīrs',savedAt:Date.now(),cfg:t.cfg,rounds:t.rounds||[],hpw:t.hpw||null,pw:t.pw||null});delete st.ts[k];send(k,{type:'gone'})}});st._saved=Date.now();sv++;
   if(!wT)wT=setTimeout(flushDisk,1500);
   if(RU){const d=fast?1500:Math.max(1500,REDIS_MS-(Date.now()-rLast));if(fast&&rT){clearTimeout(rT);rT=null}if(!rT)rT=setTimeout(flushRedis,d)}}
 const quit=()=>{[wT,rT].forEach(x=>x&&clearTimeout(x));const t=setTimeout(()=>process.exit(0),4000);try{fs.writeFileSync(F,dump())}catch(e){}flushRedis().finally(()=>{clearTimeout(t);process.exit(0)})};
