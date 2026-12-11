@@ -27,4 +27,6 @@ Default port 3000. JSON body cap 1 MB. Unknown GET paths return `apps/web/index.
 
 SSE `data` types: `full` (`cfg`, `rounds`), `cfg`, `add`, `upd`, `del`, `gone`.
 
+Archived snapshots keep the tournament's join and host tokens, so devices that were already joined keep working after a restore. Those tokens are stripped from `GET /api/archive/:id`.
+
 Join and admin: 8 failures per IP per 10 minutes, then HTTP 429. Admin password compare uses `timingSafeEqual` on hashes.

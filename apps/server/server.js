@@ -39,7 +39,7 @@ function flushDisk(){wT=null;if(wBusy){wT=setTimeout(flushDisk,500);return}wBusy
 async function flushRedis(){rT=null;if(!RU||rBusy)return;rBusy=true;rLast=Date.now();const v=sv;
   try{const gz=await new Promise((ok,no)=>zlib.gzip(dump(),(e,b)=>e?no(e):ok(b)));await rcmd(['SET','zole2','gz:'+gz.toString('base64')]);rOk=v}catch(e){console.log('Redis save failed:',e.message)}finally{rBusy=false}}
 // fast=1: strukturālas izmaiņas (izveide, arhivēšana, dzēšana, cfg) raksta Redis ~1,5 s laikā, nevis līdz 15 s
-function save(fast){const old=Date.now()-10*864e5;Object.keys(st.ts).forEach(k=>{const t=st.ts[k];if(t.created<old){st.arch=st.arch||[];st.arch.push({id:rid(8),tid:k,name:(t.cfg&&t.cfg.name)||'Turnīrs',savedAt:Date.now(),cfg:t.cfg,rounds:t.rounds||[],hpw:t.hpw||null,pw:t.pw||null});delete st.ts[k];send(k,{type:'gone'})}});st._saved=Date.now();sv++;
+function save(fast){const old=Date.now()-10*864e5;Object.keys(st.ts).forEach(k=>{const t=st.ts[k];if(t.created<old){st.arch=st.arch||[];st.arch.push({id:rid(8),tid:k,name:(t.cfg&&t.cfg.name)||'Turnīrs',savedAt:Date.now(),cfg:t.cfg,rounds:t.rounds||[],hpw:t.hpw||null,pw:t.pw||null,_tok:t.tok,_hk:t.hk});delete st.ts[k];send(k,{type:'gone'})}});st._saved=Date.now();sv++;
   if(!wT)wT=setTimeout(flushDisk,1500);
   if(RU){const d=fast?1500:Math.max(1500,REDIS_MS-(Date.now()-rLast));if(fast&&rT){clearTimeout(rT);rT=null}if(!rT)rT=setTimeout(flushRedis,d)}}
 const quit=()=>{[wT,rT].forEach(x=>x&&clearTimeout(x));const t=setTimeout(()=>process.exit(0),4000);try{fs.writeFileSync(F,dump())}catch(e){}flushRedis().finally(()=>{clearTimeout(t);process.exit(0)})};
@@ -65,7 +65,9 @@ const server=http.createServer((q,r)=>{
   if(q.method==='GET'&&u==='/api/stats'){const mb=n=>Math.round(n/1048.576)/1000;return json(r,200,{uptimeMin:Math.round((Date.now()-stat.start)/6e4),memoryMB:Math.round(process.memoryUsage().rss/1048576),tournaments:Object.keys(st.ts).length,connections:Object.values(clients).reduce((a,x)=>a+x.size,0),sseMB:mb(stat.sse),pageMB:mb(stat.page),apiMB:mb(stat.api)})}
   if(q.method==='GET'&&u==='/api/list')return json(r,200,Object.entries(st.ts).map(([tid,t])=>({tid,name:t.cfg.name})));
   if(q.method==='GET'&&u==='/api/archive')return json(r,200,(st.arch||[]).map(a=>({id:a.id,name:a.name,savedAt:a.savedAt,players:(a.cfg&&a.cfg.players)||[],rounds:a.rounds?a.rounds.length:0})).reverse());
-  if(q.method==='GET'&&u.startsWith('/api/archive/')){const id=u.slice(13);const a=(st.arch||[]).find(x=>x.id===id);return a?json(r,200,a):json(r,404)}
+  if(q.method==='GET'&&u.startsWith('/api/archive/')){const id=u.slice(13);const a=(st.arch||[]).find(x=>x.id===id);if(!a)return json(r,404);
+    // Tokens are kept with the snapshot so already-joined devices survive a restore, but they must never be public.
+    const pub={...a};delete pub._tok;delete pub._hk;return json(r,200,pub)}
   // Snapshot pieprasījums: lapa var ielādēt turnīru arī tad, ja SSE pirmais ziņojums nav atnācis
   if(q.method==='GET'&&/^\/api\/t\/[0-9a-f]+$/.test(u)){
     const t=st.ts[u.slice(7)];if(!t)return json(r,404);
@@ -94,7 +96,8 @@ const server=http.createServer((q,r)=>{
       if(a.hpw&&b.password&&sha(a.tid+':h:'+b.password)===a.hpw)ok=true;
       if(!ok)return json(r,403);
       if(st.ts[a.tid])return json(r,409,{error:'active'});
-      const tok=rid(16),hk=rid(16);
+      // Reuse the tokens from before archiving: devices that already joined keep working after a restore.
+      const tok=a._tok||rid(16),hk=a._hk||rid(16);
       const cfg=a.cfg||{};cfg.tid=a.tid;
       st.ts[a.tid]={created:a.savedAt||Date.now(),pw:a.pw||sha(a.tid+':restored'),hpw:a.hpw||null,tok,hk,cfg,rounds:a.rounds||[]};
       st.arch=st.arch.filter(x=>x.id!==id);save(1);
@@ -127,7 +130,7 @@ const server=http.createServer((q,r)=>{
     if(tk!==t.tok)return json(r,403);
     const tid=m[1],a=m[2];
     if(!a&&q.method==='DELETE'){if(hk!==t.hk)return json(r,403);delete st.ts[tid];send(tid,{type:'gone'});save(1);return json(r,200)}
-    if(a==='archive'&&q.method==='POST'){if(hk!==t.hk)return json(r,403);const id=rid(8);const snap={id,tid,name:(t.cfg&&t.cfg.name)||'Turnīrs',savedAt:Date.now(),cfg:t.cfg,rounds:t.rounds||[],hpw:t.hpw||null,pw:t.pw||null};st.arch=st.arch||[];st.arch.push(snap);delete st.ts[tid];send(tid,{type:'gone'});save(1);return json(r,200,{id})}
+    if(a==='archive'&&q.method==='POST'){if(hk!==t.hk)return json(r,403);const id=rid(8);const snap={id,tid,name:(t.cfg&&t.cfg.name)||'Turnīrs',savedAt:Date.now(),cfg:t.cfg,rounds:t.rounds||[],hpw:t.hpw||null,pw:t.pw||null,_tok:t.tok,_hk:t.hk};st.arch=st.arch||[];st.arch.push(snap);delete st.ts[tid];send(tid,{type:'gone'});save(1);return json(r,200,{id})}
     if(a==='cfg'&&q.method==='POST'){if(hk!==t.hk)return json(r,403);if(!b.tables||!b.limit)return json(r,400);t.cfg={...b,tid};send(tid,{type:'cfg',cfg:t.cfg});save(1);return json(r,200)}
     if(a==='round'&&m[3]&&q.method==='POST'){if(hk!==t.hk)return json(r,403);const x=t.rounds.find(y=>y.id===m[3]);if(!x||!b.d||typeof b.d!=='object')return json(r,400);const d={};for(const p in x.d){const n=Number(b.d[p]);if(b.d[p]===null||b.d[p]===''||!isFinite(n))return json(r,400);d[p]=n}x.d=d;x.ed=Date.now();send(tid,{type:'upd',round:x});save();return json(r,200)}
     if(a==='round'&&q.method==='POST'){if(!b.d)return json(r,400);b.id=rid(6);b.tid=tid;t.rounds.push(b);send(tid,{type:'add',round:b});save();return json(r,200,{round:b})}

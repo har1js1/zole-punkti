@@ -181,10 +181,17 @@ function applyCfg(c){const pr=cfg&&cfg.round;cfg=c&&c.limit?c:null;if(cfg&&pr!=n
 function applyFull(c,rs){applyCfg(c);rounds=rs||[];syncDlFromCfg()}
 // Ja SSE pirmais ziņojums aizkavējas vai pazūd, turnīru ielādē ar parastu GET — "Ielādē…" nedrīkst iestrēgt
 let tLoadBusy=false,tLoadTries=0,tErr='';
+// Turnīrs, kas atjaunots no vēstures, var būt ieguvis citu tokenu: vecais vairs neder (403).
+// Tad ierīcei jāpievienojas no jauna ar paroli, nevis bezgalīgi jāmēģina ar nederīgo tokenu.
+function denyT(id){delete myT[id];ls.set('myT',myT);tErr='';try{ls.set('tbl_'+id,null)}catch(e){}
+ if(id!==cur)return;closeT();cfg=null;rounds=[]}
+function rejoinT(){const id=cur;go('home');fetch('/api/list').then(r=>r.json()).then(l=>{list=l;if(id&&l.some(t=>t.tid===id)){jsel=id;render()}}).catch(()=>{})}
 function loadT(force){const id=cur,m=myT[id];if(!id||!m||tLoadBusy)return;if(cfg&&!force)return;
  tLoadBusy=true;tErr='';
- fetch('/api/t/'+id+'?k='+encodeURIComponent(m.token)).then(r=>{if(r.status===403)throw new Error('Nav atļaujas ielādēt turnīru');if(!r.ok)throw new Error('Servera kļūda '+r.status);return r.json()}).then(d=>{
-   tLoadBusy=false;if(cur!==id)return;tLoadTries=0;
+ fetch('/api/t/'+id+'?k='+encodeURIComponent(m.token)).then(r=>{if(r.status===403)return null;if(!r.ok)throw new Error('Servera kļūda '+r.status);return r.json()}).then(d=>{
+   tLoadBusy=false;
+   if(d===null){denyT(id);if(cur===id&&['table','tv','host','stats'].includes(view))render();return}
+   if(cur!==id)return;tLoadTries=0;
    if(!d.cfg){tErr='Neizdevās ielādēt turnīru';if(['table','tv','host','stats'].includes(view))render();return}
    if(cfg&&!force)return;
    applyFull(d.cfg,d.rounds);render()}).catch(e=>{
@@ -192,7 +199,9 @@ function loadT(force){const id=cur,m=myT[id];if(!id||!m||tLoadBusy)return;if(cfg
    tLoadBusy=false;tErr=e.message||'Neizdevās ielādēt';
    if(['table','tv','host','stats'].includes(view))render();
    if(tLoadTries++<3)setTimeout(()=>{if(cur===id&&!cfg)loadT()},1200)})}
-const loadCard=()=>`<div class="card mu">${tErr?esc(tErr)+' ':'Ielādē… '}<button style="min-height:0;padding:4px 12px;margin:0" onclick="loadT(1)">Mēģināt vēlreiz</button></div>`;
+// Ja SSE neatgriežas (piem., tokens vairs neder), piekļuvi pārbauda ar parastu GET
+function probeT(){const id=cur,m=myT[id];if(!id||!m)return;fetch('/api/t/'+id+'?k='+encodeURIComponent(m.token)).then(r=>{if(r.status===403){denyT(id);if(['table','tv','host','stats'].includes(view))render()}}).catch(()=>{})}
+const loadCard=()=>cur&&!myT[cur]?`<div class="card mu">Šai ierīcei vairs nav piekļuves turnīram. Pievienojies no jauna ar paroli. <button style="min-height:0;padding:4px 12px;margin:0" onclick="rejoinT()">Pievienoties</button></div>`:`<div class="card mu">${tErr?esc(tErr)+' ':'Ielādē… '}<button style="min-height:0;padding:4px 12px;margin:0" onclick="loadT(1)">Mēģināt vēlreiz</button></div>`;
 function openT(keep){closeT();const m=myT[cur];if(!m)return;if(!keep){cfg=null;rounds=[]};
 es=new EventSource('/events?t='+cur+'&k='+m.token);es.onopen=()=>{esFail=0;lastMsgAt=Date.now()};es.onerror=()=>{if(es&&es.readyState===2){const d=Math.min(5000,300*Math.pow(2,esFail++));setTimeout(()=>{if(es&&es.readyState!==1&&myT[cur]&&!ending)openT(1)},d)}};
 es.onmessage=e=>{const d=JSON.parse(e.data);lastMsgAt=Date.now();if(d.type==='hb')return;if(d.gone||d.type==='gone'){delete myT[cur];ls.set('myT',myT);if(!ending)alert('Turnīrs ir beidzies.');ending=false;go('home','replace');return}if(d.type==='add'){if(!rounds.some(r=>r.id===d.round.id))rounds.push(d.round)}else if(d.type==='del'){rounds=rounds.filter(r=>r.id!==d.id)}else if(d.type==='upd'){rounds=rounds.map(r=>r.id===d.round.id?d.round:r)}else if(d.type==='cfg'){applyCfg(d.cfg)}else{applyFull(d.cfg,d.rounds)}hr()}}
@@ -203,10 +212,10 @@ addEventListener('online',()=>{if(cur&&myT[cur]&&(!es||es.readyState!==1)){esFai
 addEventListener('pageshow',()=>{if(cur&&myT[cur]&&(!es||es.readyState!==1)){esFail=0;openT(1)}if(cur&&myT[cur]&&!cfg)loadT()});
 addEventListener('focus',()=>{if(cur&&myT[cur]&&(!es||es.readyState!==1)){esFail=0;openT(1)}});
 setInterval(()=>{if(!document.hidden&&cur&&myT[cur]&&(!es||es.readyState!==1)){esFail=0;openT(1)}},20000);
-setInterval(()=>{if(!document.hidden&&cur&&myT[cur]&&!cfg)loadT()},20000);
+setInterval(()=>{if(document.hidden||!cur||!myT[cur])return;if(!cfg)loadT();else if(!es||es.readyState!==1)probeT()},20000);
 setInterval(()=>{if(!document.hidden&&cur&&myT[cur]&&lastMsgAt&&Date.now()-lastMsgAt>45000){esFail=0;openT(1)}},15000);
 function loadList(){fetch('/api/list').then(r=>{if(!r.ok||!/json/.test(r.headers.get('content-type')||''))throw 0;return r.json()}).then(l=>{SRV=true;list=l;if(view==='home'&&!jsel)render()}).catch(()=>{if(SRV){SRV=false;if(view==='home')render()}})}
-function enterT(t,rep){cur=t;tbl=ls.get('tbl_'+t,null);openT();go('tmenu',rep?'replace':undefined)}
+function enterT(t,rep){cur=t;tErr='';tbl=ls.get('tbl_'+t,null);openT();go('tmenu',rep?'replace':undefined)}
 // ---- sadaļu vēsture: katrai sadaļai sava saite (#t/<id>/<sadaļa>), strādā pārlūka "atpakaļ" ----
 let navDepth=0;
 const V_T=['tmenu','table','tv','host','stats'],V_A=['histmenu','histv','histtv','histstats'];
@@ -421,7 +430,7 @@ function tlist(){return list.length?`<div class=lbl>Aktīvie turnīri</div>`+lis
 function doJoin(tid){const pw=$('#jp').value;
 fetch('/api/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tid,password:pw})}).then(r=>r.ok?r.json():Promise.reject(new Error(r.status===403?'Nepareiza parole':r.status===429?'Pārāk daudz mēģinājumu, pamēģini vēlāk':'servera kļūda '+r.status))).then(d=>{const t=list.find(x=>x.tid===tid);myT[tid]={token:d.token,host:d.host,name:t?t.name:''};ls.set('myT',myT);enterT(tid)}).catch(e=>alert(e.message))}
 // ---- turnīra izvēlne ----
-function menuV(){const m=myT[cur]||{};return hdr(cfg?cfg.name:(m.name||'Turnīrs'))+`<button class="big pri" onclick="go('table')">Galda ierīces sadaļa<br><small style="color:inherit">Ievadi punktus pie sava galda</small></button>
+function menuV(){const m=myT[cur]||{};if(cur&&!myT[cur])return hdr('Turnīrs')+loadCard();return hdr(cfg?cfg.name:(m.name||'Turnīrs'))+`<button class="big pri" onclick="go('table')">Galda ierīces sadaļa<br><small style="color:inherit">Ievadi punktus pie sava galda</small></button>
 <button class=big onclick="go('tv')">Pilnā tabula<br><small>Visu spēlētāju rezultāti</small></button>
 <button class=big onclick="go('stats')">Statistika<br><small>Cik reižu izspēlēta zole, mazā zole u.c.</small></button>
 ${m.host?`<button class=big onclick="go('host')">Rīkotāja panelis<br><small>Nākamā kārta, Excel, beigt turnīru</small></button>`:''}
