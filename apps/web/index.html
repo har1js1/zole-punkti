@@ -803,7 +803,7 @@ function svSolo(){solos[sc]=solo;ls.set('solos',solos)}
 let shareTxt=null,soloImpOpen=false;
 function soloImpUI(){if(!soloImpOpen)return '';return `<div class=card><b>Importēt pierakstu</b><textarea id=impS rows=3 placeholder="Ielīmē kopīgošanas kodu" autocomplete="off" style="margin-top:8px"></textarea><div class=soloacts><button class=pri onclick="soloImportDo()">Ievietot</button><button onclick="soloImpOpen=false;render()">Atcelt</button></div><small class=mu>Ievietotais pieraksts paliek šajā ierīcē. Sinhronizācija nav vajadzīga.</small></div>`}
 function soloShare(){if(!solo.players.length)return alert('Vispirms sāc pierakstu.');shareTxt=soloShareCode(solo);const y=scrollY;render();try{scrollTo(0,y)}catch(e){}}
-function soloImpToggle(){soloImpOpen=!soloImpOpen;const y=scrollY;render();try{scrollTo(0,y)}catch(e){}}
+function soloImpToggle(){soloImpOpen=!soloImpOpen;const y=scrollY;render();try{scrollTo(0,y)}catch(e){}if(soloImpOpen)setTimeout(()=>{const e=$('#impS');if(e&&e.scrollIntoView)e.scrollIntoView({block:'nearest'})},0)}
 function soloImportDo(){const d=parseSoloShare($('#impS')&&$('#impS').value);
  if(!d)return alert('Nederīgs kods. Pārbaudi, ka nokopēts viss kods.');
  let k=solos.findIndex(t=>!t.players||!t.players.length);
@@ -814,14 +814,15 @@ function soloImportDo(){const d=parseSoloShare($('#impS')&&$('#impS').value);
 function addS(){solos.push({players:[],rounds:[]});sc=solos.length-1;ls.set('sc',sc);solo=solos[sc];svSolo();H=null;shareTxt=null;soloImpOpen=false;render();scrollTo(0,0)}
 function swS(k){sc=k;ls.set('sc',k);solo=solos[k];H=null;shareTxt=null;soloImpOpen=false;render();scrollTo(0,0)}
 function soloV(){const b='style="min-height:0;padding:4px 10px;font-size:13px"',sw=solos.map((t,k)=>`<button class="${sc===k?'on':''}" ${b} onclick="swS(${k})">${esc(t.name||'Galds '+(k+1))}</button>`).join(''),
-add=solos.length<8&&solos.every(t=>t.players.length>0)?`<button class=newtbl ${b} onclick="addS()">+ jauns galds</button>`:'';
-return soloV0()+`<div class=lbl>Galds</div>${sw}${add}`}
+canImp=solos.length<8||solos.some(t=>!t.players||!t.players.length),
+add=solos.length<8&&solos.every(t=>t.players.length>0)?`<button class=newtbl ${b} onclick="addS()">+ jauns galds</button>`:'',
+imp=canImp?`<button class=newtbl ${b} onclick="soloImpToggle()">Importēt</button>`:'';
+return soloV0()+`<div class=lbl>Galds</div>${sw}${add}${imp}${soloImpUI()}`}
 function soloV0(){const s=solo;
-if(!s.players.length)return hdr(solo.name||'Galds '+(sc+1))+`<div class=card><input id=sn placeholder="Galda nosaukums (nav obligāti)" style="margin-bottom:10px"><p>Spēlētāji (2–4)</p>${[0,1,2,3].map(i=>`<input id=n${i} placeholder="${i+1}. spēlētājs${i>1?' (nav obligāti)':''}">`).join('')}</div>${rin(DEF)}${soloImpUI()}<div class=soloacts><button class=pri onclick="soloStart()">Sākt</button><button onclick="soloImpToggle()">📥 Importēt</button></div>`;
+if(!s.players.length)return hdr(solo.name||'Galds '+(sc+1))+`<div class=card><input id=sn placeholder="Galda nosaukums (nav obligāti)" style="margin-bottom:10px"><p>Spēlētāji (2–4)</p>${[0,1,2,3].map(i=>`<input id=n${i} placeholder="${i+1}. spēlētājs${i>1?' (nav obligāti)':''}">`).join('')}</div>${rin(DEF)}<button class=pri style="width:100%" onclick="soloStart()">Sākt</button>`;
 return hdr(solo.name||'Galds '+(sc+1),ordBtn())+board(s.players,s.rounds,'ordS')+hand(s.players,'saveS',s.rounds)+hist(s.rounds,'undoS()')+
 `${shareTxt?`<div class=card><b>Kopīgošanas kods</b><textarea readonly rows=4 onclick="this.select()" style="width:100%;margin-top:8px;font-size:12px">${esc(shareTxt)}</textarea><div class=soloacts><button class=pri onclick="copyShare()">Kopēt</button><button onclick="shareNative()">Dalīties</button><button onclick="shareTxt=null;render()">Aizvērt</button></div><small class=mu>Nosūti kodu citai ierīcei vai ielīmē to turnīra izveidē.</small></div>`:''}
-${soloImpUI()}
-<div class=soloacts><button onclick="soloShare()">📤 Dalīties</button><button onclick="soloImpToggle()">📥 Importēt</button><button onclick="exportS()">📊 Excel</button><button onclick="soloNew()">🗑 Dzēst</button></div>`}
+<div class=soloacts><button onclick="soloShare()">📤 Dalīties</button><button onclick="exportS()">📊 Excel</button><button onclick="soloNew()">🗑 Dzēst galdu</button></div>`}
 function soloStart(){const p=[0,1,2,3].map(i=>$('#n'+i).value.trim()).filter(Boolean);if(p.length<2||new Set(p).size!==p.length)return alert('Ievadi 2–4 dažādus vārdus.');const rules=readRules();if(!rules)return;solo={players:p,rounds:[],rules,name:$('#sn').value.trim()};svSolo();shareTxt=null;soloImpOpen=false;render()}
 function saveS(rec){solo.rounds.push(rec);svSolo();H=null;shareTxt=null;if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();render();jumpTop()}
 function undoS(){if(solo.rounds.length&&confirm('Dzēst pēdējo partiju?')){const r=solo.rounds.pop();svSolo();shareTxt=null;pendDl=r.dl?{p:r.dl,n:solo.rounds.length}:null;render()}}
