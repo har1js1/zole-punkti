@@ -18,7 +18,7 @@ Default port 3000. JSON body cap 1 MB. Unknown GET paths return `apps/web/index.
 | POST | `/api/join` | `tid` + password | `{token}` or `{token,host}` |
 | POST | `/api/admin` | `ADMIN_PASSWORD` | List, or enter one `tid` as host |
 | POST | `/api/t/:tid/cfg` | `X-Token` + `X-Host` | Replace config |
-| POST | `/api/t/:tid/round` | `X-Token` | Append a hand |
+| POST | `/api/t/:tid/round` | `X-Token` | Append a hand. `d` must hold finite numbers, else 400. Optional `nonce`: a repeat returns the stored hand (`dup:true`). If the previous hand at the same table has the same main player and game and is under 1 minute old, the points are updated (`merged:1`) instead of adding a second hand; the old values stay in `merged` |
 | POST | `/api/t/:tid/round/:id` | `X-Token` + `X-Host` | Replace that hand's deltas |
 | DELETE | `/api/t/:tid/round/:id` | `X-Token` | Delete a hand |
 | POST | `/api/t/:tid/order` | `X-Token` | Table order and dealer |

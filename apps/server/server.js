@@ -171,7 +171,16 @@ const server=http.createServer((q,r)=>{q.on('error',()=>{});r.on('error',()=>{})
     if(a==='round'&&m[3]&&q.method==='POST'){if(hk!==t.hk)return json(r,403);const x=t.rounds.find(y=>y.id===m[3]);if(!x||!b.d||typeof b.d!=='object')return json(r,400);const d={};for(const p in x.d){const n=Number(b.d[p]);if(b.d[p]===null||b.d[p]===''||!isFinite(n))return json(r,400);d[p]=n}x.d=d;x.ed=Date.now();send(tid,{type:'upd',round:x});save();return json(r,200)}
     // Partijas saturs tiek pārbaudīts (cleanRound). Ja ierīce atkārto to pašu saglabāšanu (dubultpieskāriens, pazaudēta
     // atbilde, automātisks atkārtojums), partija netiek ieskaitīta otrreiz: atgriežam jau saglabāto.
-    if(a==='round'&&q.method==='POST'){const v=cleanRound(b);if(!v)return json(r,400);if(v.nonce){const y=t.rounds.find(x=>x.nonce===v.nonce);if(y)return json(r,200,{round:y,dup:1})}v.id=rid(6);v.tid=tid;t.rounds.push(v);send(tid,{type:'add',round:v});save();return json(r,200,{round:v})}
+    if(a==='round'&&q.method==='POST'){const v=cleanRound(b);if(!v)return json(r,400);if(v.nonce){const y=t.rounds.find(x=>x.nonce===v.nonce);if(y)return json(r,200,{round:y,dup:1})}
+      // Divas ierīces var ievadīt vienu un to pašu partiju (divi pierakstītāji vienā galdā). Ja iepriekšējā šī galda partija ir
+      // ar to pašu lielo spēlētāju un to pašu spēli un ievadīta nupat (dalītājs starp tām var būt paspējis pavirzīties), tā ir
+      // viena partija: atjauninām punktus, nevis pievienojam otru. Vecās vērtības paliek ierakstā, lai rīkotājs var atgriezt.
+      const last=v.table!=null&&v.rd!=null?t.rounds.filter(x=>x.table===v.table&&x.rd===v.rd&&x.at).sort((x,y)=>y.at-x.at)[0]:null;
+      if(last&&(last.m||'')===(v.m||'')&&(last.g||'')===(v.g||'')&&Date.now()-last.at<60000){
+        last.merged=(last.merged||[]).concat([{d:last.d,o:last.o,t:last.t,at:last.at}]);last.d=v.d;last.o=v.o;last.t=v.t;last.ed=last.at=Date.now();
+        console.log('the same hand came from a second device - points updated, not a second hand · '+((t.cfg&&t.cfg.name)||tid));
+        send(tid,{type:'upd',round:last});save();return json(r,200,{round:last,merged:1})}
+      v.at=Date.now();v.id=rid(6);v.tid=tid;t.rounds.push(v);send(tid,{type:'add',round:v});save();return json(r,200,{round:v})}
     if(a==='round'&&q.method==='DELETE'){t.rounds=t.rounds.filter(x=>x.id!==m[3]);send(tid,{type:'del',id:m[3]});save();return json(r,200)}
     if(a==='order'&&q.method==='POST'){
       const T=t.cfg.tables[b.table];if(!T||!Array.isArray(b.players)||b.players.slice().sort().join('|')!==T.players.slice().sort().join('|'))return json(r,400);
