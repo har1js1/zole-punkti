@@ -942,7 +942,7 @@ function dlForRound(pl,rs){const pend=!!(pendDl&&rs.length===pendDl.n),d=dlFor(p
  try{const T0=cfg&&cfg.tables&&tbl!=null?cfg.tables[tbl]:null,dn=(T0&&T0.dl)||drawnDl[sbKey()];if(dn){const i=pl.indexOf(dn);if(i>=0)return i}}catch(e){}
  return d}
 function initH(pl,rs){rs=rs||[];
-if(!H||H.pl.join('|')!==pl.join('|')){H={pl,dealer:dlForRound(pl,rs),n:rs.length,chg:false,main:null,g:null,o:null,step:null,c:{}}}
+if(!H||H.pl.join('|')!==pl.join('|')){H={pl,dealer:dlForRound(pl,rs),n:rs.length,chg:false,main:null,g:null,o:null,step:null,c:{},_n:Math.random().toString(36).slice(2,8)}}
 else if(H.n!==rs.length){H.n=rs.length;H.dealer=dlForRound(pl,rs);H.step=null;if(pl.length>3&&H.main===pl[H.dealer])H.main=null}
 H.rs=rs;try{const T0=cfg&&cfg.tables&&tbl!=null?cfg.tables[tbl]:null;if(T0&&T0.dl)seenDl[sbKey()]=T0.dl}catch(e){}}
 let ordEd=false,dlPick=false;
@@ -990,9 +990,11 @@ return d}
 let svEnt=0;
 document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.keyCode!==13)return;const b=$('#sv');if(!b||b.disabled||e.target===b||infoOpen)return;const c=b.closest('.card');if(c&&!c.contains(e.target)&&/^(A|BUTTON|INPUT|SELECT|SUMMARY|TEXTAREA)$/.test(e.target.tagName))return;e.preventDefault();if(e.repeat||Date.now()-svEnt<1000)return;svEnt=Date.now();hsave()});
 function hsave(){if(!H)return render();const d=deltas();if(!d)return;const rec={t:Date.now(),dl:H.pl[H.dealer],m:H.main||undefined,g:H.g,o:(H.g==='Custom'||H.g==='Pule')?H.g:GM()[H.g][H.o][0],d,pl:H.plc||undefined};
- // nonce atvasina no pašas partijas satura: ja tīkls pārtrūka starp saglabāšanu un atbildi, atkārtots mēģinājums
- // ar tiem pašiem punktiem netiek ierakstīts divreiz (serveris atgriež jau saglabāto partiju).
- rec.nonce=JSON.stringify([(cfg&&cfg.tid)||'',tbl,cfg?cfg.round:'',rec.g,rec.o||'',rec.m||'',rec.dl||'',rec.d,rec.pl||0]);
+ // nonce atvasina no ievades reizes (H._n) un partijas satura: ja tīkls pārtrūka starp saglabāšanu un atbildi, atkārtots
+// mēģinājums ar tiem pašiem punktiem netiek ierakstīts divreiz (serveris atgriež jau saglabāto). Jauna, pat identiska
+// partija (nākamā ievade) saņem citu H._n, tāpēc to nevar sajaukt ar atkārtojumu.
+ const hsh=s=>{let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return (h>>>0).toString(36)};
+ rec.nonce=(H._n||'')+'-'+hsh(JSON.stringify([(cfg&&cfg.tid)||'',tbl,cfg?cfg.round:'',rec.g,rec.o||'',rec.m||'',rec.dl||'',rec.d,rec.pl||0]));
  window[saver](rec)}
 // ---- tīmekļa fonti ----
 // Fonti ir noformējums, ne priekšnoteikums: tos ielādējam fonā, nevis bloķējam lapu. Bez interneta vai lēnā tīklā lapa
