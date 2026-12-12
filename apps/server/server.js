@@ -1,7 +1,12 @@
 // Zole server: vairāki turnīri ar parolēm. Palaid no repozitorija saknes:  pnpm dev
 // Atjauninājumi uz ierīcēm tiek sūtīti kā mazi "izmaiņu" ziņojumi (nevis viss turnīrs katru reizi).
 const http=require('http'),fs=require('fs'),path=require('path'),os=require('os'),crypto=require('crypto'),zlib=require('zlib');
-const PORT=process.env.PORT||3000,F=process.env.DATA_FILE||path.join(__dirname,'data.json');
+const PORT=process.env.PORT||3000;let F=process.env.DATA_FILE||path.join(__dirname,'data.json');
+// Ja norādītā datu faila mape neeksistē (piem. Render vairs nav diska /data), mēģinām to izveidot. Ja rakstīt joprojām nevar,
+// strādājam ar noklusēto failu programmas mapē: serverim jābūt ar diska kopiju, nevis mūžīgi jākļūdās rakstīšanā.
+try{if(!fs.existsSync(path.dirname(F)))fs.mkdirSync(path.dirname(F),{recursive:true})}catch(e){}
+const canWrite=d=>{try{const t=path.join(d,'.zole-write-test');fs.writeFileSync(t,'1');fs.unlinkSync(t);return true}catch(e){return false}};
+if(!canWrite(path.dirname(F))){const d2=path.join(__dirname,'data.json');console.log('WARNING: cannot write to '+F+' ('+path.dirname(F)+' is missing or read-only). Using '+d2+' instead. With Upstash configured the durable copy is in Redis.');F=d2}
 // Viss, ko serveris izdrukā, tiek pierakstīts arī failā <datu fails>.log, lai pēc turnīra varētu izpētīt, kas notika.
 const LOG=F+'.log';{const out=console.log;console.log=(...a)=>{out.apply(console,a);try{fs.appendFileSync(LOG,new Date().toLocaleTimeString('lv-LV',{hour12:false})+' '+a.map(x=>x instanceof Error?(x.stack||x.message):String(x)).join(' ')+'\n')}catch(e){}}}
 let st={ts:{},arch:[]};
@@ -52,13 +57,16 @@ function hello(tid,t,q,r){const h=hb(tid),last=String(q.headers['last-event-id']
   else{if(!h.snap)h.snap='id: '+boot+'-'+h.seq+'\ndata: '+JSON.stringify({type:'full',cfg:t.cfg,rounds:t.rounds})+'\n\n';out+=h.snap}
   stat.sse+=Buffer.byteLength(out);r.write(out)}
 // Saglabāšana: disks — katru izmaiņu uzreiz (sinhroni, atomāri, ar fsync; fails ir mazs), Upstash ne biežāk kā reizi REDIS_SAVE_MS (noklusēti 3 s) un saspiests
-const REDIS_MS=+process.env.REDIS_SAVE_MS||3000;let rT=null,rLast=0,sv=0,cache={v:-1,s:''},dOk=-1,wRetry=null,rBusy=false,rOk=0;
+const REDIS_MS=+process.env.REDIS_SAVE_MS||3000;let rT=null,rLast=0,sv=0,cache={v:-1,s:''},dOk=-1,wRetry=null,wErr='',wLog=0,rBusy=false,rOk=0;
 const dump=()=>{if(cache.v!==sv)cache={v:sv,s:JSON.stringify(st)};return cache.s};
 // Datu fails ir mazs, tāpēc katru izmaiņu rakstām uzreiz (pagaidu fails, fsync, tad pārdēvēšana). Partija, ko serveris ir apstiprinājis,
 // ir diskā arī tad, ja procesu aizver ar spēku, dators izslēdzas vai pazūd strāva. Ja rakstīšana neizdodas (failu tur cita programma, disks pilns),
 // mēģinām atkārtoti pēc 2 s un paziņojam — dati nepazūd klusi.
-function flushDisk(){if(wRetry){clearTimeout(wRetry);wRetry=null}try{const fd=fs.openSync(F+'.tmp','w');try{fs.writeFileSync(fd,dump());fs.fsyncSync(fd)}finally{fs.closeSync(fd)}fs.renameSync(F+'.tmp',F);dOk=sv}
-  catch(e){console.log('Disk save failed, trying again in 2 s:',e.message);wRetry=setTimeout(flushDisk,2000)}}
+function flushDisk(){if(wRetry){clearTimeout(wRetry);wRetry=null}try{const fd=fs.openSync(F+'.tmp','w');try{fs.writeFileSync(fd,dump());fs.fsyncSync(fd)}finally{fs.closeSync(fd)}fs.renameSync(F+'.tmp',F);if(wErr){console.log('Disk save works again: '+F);wErr=''}dOk=sv}
+  catch(e){const now=Date.now();
+    // Vienu un to pašu kļūdu atkārtojam žurnālā ne biežāk kā reizi minūtē, lai tas nepiepildās ar identiskām rindām.
+    if(e.message!==wErr||now-wLog>60000){console.log('Disk save failed'+(RU?' (the state is still saved in Upstash)':' (NO second copy: Upstash is not configured)')+': '+e.message+' - retrying every 2 s');wErr=e.message;wLog=now}
+    wRetry=setTimeout(flushDisk,2000)}}
 async function flushRedis(){rT=null;if(!RU||rBusy)return;rBusy=true;rLast=Date.now();const v=sv;
   try{const gz=await new Promise((ok,no)=>zlib.gzip(dump(),(e,b)=>e?no(e):ok(b)));await rcmd(['SET','zole2','gz:'+gz.toString('base64')]);rOk=v}catch(e){console.log('Redis save failed:',e.message)}finally{rBusy=false}}
 // fast=1: strukturālas izmaiņas (izveide, arhivēšana, dzēšana, cfg) raksta Redis ~1,5 s laikā, nevis līdz 15 s

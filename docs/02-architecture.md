@@ -39,6 +39,7 @@ Standings and the Excel file are computed in the page from `cfg` and `rounds`. T
 - A failed Redis write is retried every 5 minutes until the copies match.
 - On boot the newer copy wins, compared by the `_saved` stamp; the other local file stays as `<DATA_FILE>.previous`.
 - A data file that cannot be parsed is kept as `<DATA_FILE>.corrupt-<time>`; the server then starts from `<DATA_FILE>.previous` if it exists, otherwise empty.
+- If the folder of `DATA_FILE` is missing it is created; if it still cannot be written (for example no disk is mounted on Render), the server uses `apps/server/data.json` and logs a warning, instead of failing every save.
 - Upstash is optional: if it is slow or unreachable, the server starts from disk (4 second timeout).
 - Shutdown (Ctrl+C, a closed console window on Windows, `SIGTERM`) flushes disk, then Redis.
 - An uncaught exception or unhandled rejection is logged, the state is flushed, and the process keeps running.
